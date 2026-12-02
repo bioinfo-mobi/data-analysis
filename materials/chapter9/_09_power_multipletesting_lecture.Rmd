@@ -1,0 +1,393 @@
+---
+title: "Chapter 9 - Part 1: Following the lecture"
+subtitle: "Test errors, power & multiple testing"
+author: "Maiwen Caudron-Herger ; Carl Herrmann"
+date: "`r Sys.Date()`"
+output:
+  rmdformats::readthedown:
+    highlight: kate
+---
+
+```{r setup, include=FALSE}
+library(dplyr)
+library(ggplot2)
+```
+
+# How to use this document
+
+Work through this document **while you follow the lecture slides and videos**. The R chunks are deliberately short: run them one by one, look at the result, and then change a number to see what happens.
+
+- The label **Slide 230** refers to the slide number at the bottom right of the lecture slides.
+- Boxes marked **Try it** are small modifications that take a minute or two.
+- The longer tasks are in **Part 2**, which you solve in the lab session.
+
+# 1. Test errors
+
+## Four possible outcomes (Slide 228)
+
+|   | $H_0$ is valid | $H_0$ is NOT valid |
+|-------------------------|------------------------|------------------------|
+| $H_0$ rejected ($p < \alpha$) | False positive (FP), *type 1 error* | True positive (TP) |
+| $H_0$ not rejected ($p > \alpha$) | True negative (TN) | False negative (FN), *type 2 error* |
+
+> **Before you continue:** slide 228 leaves two gaps: *"Increasing the significance level leads to ??? false-positives and ??? false-negatives"*. Write down your guess. You can check it in Section 3.
+
+## Error rates (Slide 229)
+
+Suppose we ran 100 tests and we know the truth for each of them:
+
+```{r s229-counts}
+FP = 4
+TN = 76
+TP = 15
+FN = 5
+```
+
+```{r s229-table}
+matrix(c(FP, TN, TP, FN), nrow = 2,
+       dimnames = list(c("test positive", "test negative"),
+                       c("H0 valid", "H0 NOT valid")))
+```
+
+False-positive rate, false-negative rate and false-discovery rate:
+
+```{r s229-rates}
+FP / (FP + TN)   # FPR: among all real negatives
+FN / (FN + TP)   # FNR: among all real positives
+FP / (FP + TP)   # FDR: among all test positives
+```
+
+Precision and recall:
+
+```{r s229-precision-recall}
+TP / (TP + FP)   # precision = 1 - FDR
+TP / (TP + FN)   # recall = 1 - FNR
+```
+
+> **Try it:** set `FP = 40` and `TN = 40`. Which of the rates change, and which stay the same? Why?
+
+# 2. When H0 is true
+
+## One experiment (Slide 230)
+
+We draw two samples of 50 numbers from the **same** distribution, so $H_0$ (equal expectation values) is true:
+
+```{r s230-one-test}
+set.seed(1)
+S1 = rnorm(50)
+S2 = rnorm(50)
+t.test(S1, S2)$p.value
+```
+
+> **Try it:** change the seed a few times and run the chunk again. How much does the p-value vary?
+
+## 1000 experiments (Slide 230)
+
+`replicate()` repeats a piece of code many times and collects the results:
+
+```{r s230-pvalues-h0}
+p.H0 = replicate(1000, t.test(rnorm(50), rnorm(50))$p.value)
+head(p.H0)
+```
+
+```{r s230-histogram}
+ggplot(data.frame(p = p.H0), aes(x = p)) +
+  geom_histogram(binwidth = 0.05, boundary = 0, fill = "lightblue", color = "black") +
+  labs(x = "p-value", title = "p-values when H0 is true")
+```
+
+Under $H_0$, the p-values follow a **uniform distribution**.
+
+## Type 1 errors (Slide 231)
+
+Every test with $p < \alpha$ is now a false positive. How often does that happen?
+
+```{r s231-fpr}
+alpha = 0.05
+sum(p.H0 < alpha)    # number of false positives
+mean(p.H0 < alpha)   # proportion = false-positive rate
+```
+
+> **Try it:** repeat with `alpha = 0.01` and `alpha = 0.2`. What do you conclude about $\alpha$ and the FPR?
+
+# 3. When H0 is false
+
+## p-values under H1 (Slide 232)
+
+Now the two samples come from distributions with **different** expectation values:
+
+```{r s232-pvalues-h1}
+set.seed(2)
+p.H1 = replicate(1000, t.test(rnorm(50, mean = 0), rnorm(50, mean = 0.5))$p.value)
+```
+
+```{r s232-histogram}
+ggplot(data.frame(p = p.H1), aes(x = p)) +
+  geom_histogram(binwidth = 0.05, boundary = 0, fill = "lightblue", color = "black") +
+  geom_vline(xintercept = 0.05, color = "red") +
+  labs(x = "p-value", title = "p-values when H0 is false")
+```
+
+## Type 2 errors and power (Slide 233)
+
+All tests with $p > \alpha$ are **false negatives**. Their proportion is $\beta$, and the power is $1 - \beta$:
+
+```{r s233-beta-power}
+beta = mean(p.H1 > 0.05)
+beta
+1 - beta   # power
+```
+
+> **Try it (back to slide 228):** compute `beta` for the thresholds 0.01, 0.05 and 0.2. What happens to the false negatives when $\alpha$ increases? Now fill in the two gaps of slide 228.
+
+# 4. What determines the power?
+
+## A small helper function (Slide 234)
+
+This function repeats the experiment 1000 times and returns the proportion of rejected tests, i.e. the power. `n` is the sample size, `delta` the true difference of the means.
+
+```{r s234-function}
+sim.power = function(n, delta, alpha = 0.05) {
+  p = replicate(1000, t.test(rnorm(n, mean = 0), rnorm(n, mean = delta))$p.value)
+  mean(p < alpha)
+}
+```
+
+## Sample size (Slide 234)
+
+As on the slide, the means are 0 and 0.2:
+
+```{r s234-sample-size}
+set.seed(3)
+sim.power(n = 10, delta = 0.2)
+sim.power(n = 50, delta = 0.2)
+sim.power(n = 200, delta = 0.2)
+```
+
+```{r s234-curve}
+n = c(10, 20, 50, 75, 100, 200, 500)
+power = sapply(n, sim.power, delta = 0.2)   # apply sim.power to every n
+
+ggplot(data.frame(n, power), aes(x = n, y = power)) +
+  geom_line() +
+  geom_point() +
+  ylim(0, 1)
+```
+
+For $n \to \infty$ we get $\beta \to 0$, so the power approaches 1.
+
+## Effect size and significance level (Slide 235)
+
+```{r s235-effect-size}
+set.seed(4)
+sim.power(n = 50, delta = 0.2)
+sim.power(n = 50, delta = 0.5)
+sim.power(n = 50, delta = 1)
+```
+
+```{r s235-alpha}
+sim.power(n = 50, delta = 0.5, alpha = 0.01)
+sim.power(n = 50, delta = 0.5, alpha = 0.05)
+sim.power(n = 50, delta = 0.5, alpha = 0.1)
+```
+
+> **Try it:** summarise in one sentence each how the power depends on $n$, on the effect size and on $\alpha$.
+
+# 5. The penguin example
+
+## The question (Slide 236)
+
+Humboldt penguins have a mean weight of 15 kg, King penguins of 16 kg. For both we use a standard deviation of 2.5 kg (the value behind the figures on the slides). We weigh a sample of $n$ penguins and test $H_0$: *"these are Humboldt penguins"*.
+
+```{r s236-parameters}
+mu.H = 15
+mu.K = 16
+sigma = 2.5
+n = 10
+```
+
+## Distribution of the sample means (Slide 237)
+
+The mean of $n$ penguins has standard deviation $\sigma / \sqrt{n}$ (central limit theorem):
+
+```{r s237-standard-error}
+se = sigma / sqrt(n)
+se
+```
+
+```{r s237-curves}
+ggplot() +
+  xlim(12, 19) +
+  geom_function(fun = dnorm, args = list(mean = mu.H, sd = se), color = "darkgreen") +
+  geom_function(fun = dnorm, args = list(mean = mu.K, sd = se), color = "purple") +
+  labs(x = "mean weight (kg)", y = "density")
+```
+
+With a two-sided test at $\alpha = 5\%$, we reject $H_0$ if the sample mean is below `lower` or above `upper`:
+
+```{r s237-thresholds}
+lower = qnorm(0.025, mean = mu.H, sd = se)
+upper = qnorm(0.975, mean = mu.H, sd = se)
+c(lower, upper)
+```
+
+Now we take 100 samples of **King** penguins. $H_0$ is false, so we *should* reject it every time:
+
+```{r s237-king-samples}
+set.seed(5)
+means = replicate(100, mean(rnorm(n, mean = mu.K, sd = sigma)))
+rejected = means < lower | means > upper    # | means "or"
+table(rejected)
+```
+
+The samples with `rejected == FALSE` are **false negatives**.
+
+## Computing beta exactly (Slide 238)
+
+$\beta$ is the area of the King penguin curve **between** the two thresholds:
+
+```{r s238-beta}
+beta = pnorm(upper, mean = mu.K, sd = se) - pnorm(lower, mean = mu.K, sd = se)
+beta
+1 - beta   # power
+```
+
+> **Try it:** set `n = 30` in chunk `s236-parameters` and run Section 5 again. Compare $\beta$ and the power with the two figures on slide 238.
+
+# 6. Multiple testing
+
+## Fake gene expression data (Slides 240 and 241)
+
+We create 10,000 "genes" measured in 5 healthy and 5 disease patients, using **only random numbers**:
+
+```{r s241-random-matrix}
+set.seed(6)
+X = matrix(rnorm(n = 100000, sd = 3), nrow = 10000)
+dim(X)
+```
+
+We run one t-test per gene (per row). `apply(X, 1, ...)` applies a function to every row:
+
+```{r s240-ttests}
+p = apply(X, 1, function(x) t.test(x[1:5], x[6:10])$p.value)
+```
+
+```{r s240-significant}
+sum(p < 0.05)
+```
+
+Several hundred "significantly differentially expressed genes", although $H_0$ is true for **all** of them: they are all false positives.
+
+```{r s241-histogram}
+ggplot(data.frame(p), aes(x = p)) +
+  geom_histogram(binwidth = 0.05, boundary = 0, fill = "lightblue", color = "black") +
+  labs(x = "p-value", title = "10,000 tests on random numbers")
+```
+
+## At least one false positive (Slide 242)
+
+With $k$ independent tests, the probability of at least one false positive is $1 - (1-\alpha)^k$:
+
+```{r s242-formula}
+alpha = 0.05
+k = c(1, 2, 10, 20, 100, 10000)
+1 - (1 - alpha)^k
+```
+
+```{r s242-plot}
+k = 1:20
+curves = data.frame(k = c(k, k),
+                    prob = c(1 - 0.99^k, 1 - 0.95^k),
+                    alpha = rep(c("0.01", "0.05"), each = 20))
+
+ggplot(curves, aes(x = k, y = prob, color = alpha)) +
+  geom_line() +
+  geom_point() +
+  labs(x = "number of tests", y = "P(at least one false positive)")
+```
+
+## FWER is not FPR (Slide 243)
+
+We group our 10,000 random genes into 500 "experiments" of 20 tests each:
+
+```{r s243-groups}
+experiments = matrix(p, ncol = 20)
+dim(experiments)
+```
+
+```{r s243-fpr-fwer}
+mean(p < 0.05)                              # FPR: proportion of all TESTS below alpha
+mean(apply(experiments < 0.05, 1, any))     # FWER: proportion of EXPERIMENTS with at least one
+1 - 0.95^20                                 # theoretical FWER
+```
+
+## The notation V, S, R (Slide 244)
+
+|                    | $H_0$ valid | $H_0$ NOT valid | total   |
+|--------------------|-------------|-----------------|---------|
+| $H_0$ rejected     | $V$         | $S$             | $R$     |
+| $H_0$ not rejected | $U$         | $T$             | $m - R$ |
+| total              | $m_0$       | $m - m_0$       | $m$     |
+
+For our random data we know that $m_0 = m$:
+
+```{r s244-counts}
+m = length(p)
+m0 = m
+R = sum(p < 0.05)
+V = R             # every rejection is false here
+V / m0            # FPR
+V / R             # FDR: all discoveries are false
+```
+
+## Bonferroni correction (Slide 245)
+
+Either we lower the threshold to $\alpha / m$ ...
+
+```{r s245-threshold}
+0.05 / m
+sum(p < 0.05 / m)
+```
+
+... or, equivalently, we multiply the p-values by $m$ (with a maximum of 1) and keep $\alpha$:
+
+```{r s245-adjusted}
+p.bonf = p.adjust(p, method = "bonferroni")
+head(cbind(p, p.bonf))
+sum(p.bonf < 0.05)
+```
+
+## Controlling the false-discovery rate (Slide 246)
+
+Bonferroni is very strict. Often we can accept some false positives, as long as their **proportion** among the significant results is controlled. The standard method is the **Benjamini-Hochberg (BH)** procedure:
+
+```{r s246-bh-random}
+p.BH = p.adjust(p, method = "BH")
+sum(p.BH < 0.05)
+```
+
+On random data nothing should be discovered. What if there are real effects? We add a difference of 12 to the disease patients for the first 500 genes:
+
+```{r s246-real-effects}
+X2 = X
+X2[1:500, 6:10] = X2[1:500, 6:10] + 12
+p2 = apply(X2, 1, function(x) t.test(x[1:5], x[6:10])$p.value)
+truth = rep(c("H0 NOT valid", "H0 valid"), times = c(500, 9500))
+```
+
+```{r s246-compare}
+table(p2 < 0.05, truth)                                   # no correction
+table(p.adjust(p2, method = "bonferroni") < 0.05, truth)  # Bonferroni
+table(p.adjust(p2, method = "BH") < 0.05, truth)          # Benjamini-Hochberg
+```
+
+> **Try it:** for each of the three tables, compute the FDR (false positives divided by all rows `TRUE`) and the power (true positives divided by 500).
+
+# Check yourself
+
+Can you answer these without looking at the slides?
+
+1.  What is the difference between a type 1 and a type 2 error?
+2.  What is the difference between FPR, FWER and FDR?
+3.  Name three ways to increase the power of a test.
+4.  When would you prefer Bonferroni, and when an FDR correction?

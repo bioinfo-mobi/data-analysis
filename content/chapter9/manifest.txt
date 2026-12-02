@@ -1,14 +1,9 @@
 title: Chapter 9: Power of a test & Multiple testing
-unlock_date: 2026-11-26
-description: This chapter covers the notions of false/true positive/negatives, the **power of a test** and **multiple testing correction**. Use the language toggle above to switch between R and Python.
+unlock_date: 2026-12-04
+description: This chapter covers the notions of false/true positive/negatives, the **power of a test** and **multiple testing correction**. Use the language toggle above to switch between R and Python. Use the lecture markdown to understand the concepts of the lecture.
 topics: TP/FP/TN/FN · Power of a Test · Multiple Testing · FDR
 slides: materials/chapter9/chapter9_lecture_slides.pdf
 slides_label: Chapter 9 – Power of a test / Multiple testing (PDF slides)
 
-video: 8 Power of a test
-url: https://www.youtube.com/watch?v=t0z9tu4J3AU
-
-markdown_r: materials/chapter9/_09_power_of_a_test_dplyr.Rmd | Chapter 9 – Test errors, Power & Multiple testing (R Markdown) | TP/FP/TN/FN · power · p.adjust
-dataset_note: **Datasets:** This sheet mostly uses simulated data; the final exercise reuses the ALL/AML leukemia gene expression data, loaded directly inside the R Markdown file — no separate download needed.
-bonus_note: **Bonus reference:** a plenum recap exploring false-positive/false-negative rates and the false-discovery rate in depth.
-bonus: materials/chapter9/_09_plenum_powerTest.Rmd | Plenum: Test errors & FDR (R Markdown)
+markdown_r: materials/chapter9/_09_power_multipletesting_lecture.Rmd | Chapter 9 – Use this lecture markdown along the slides
+markdown_r: materials/chapter9/exercises.Rmd | Chapter 9 – Exercises on chapter 9
