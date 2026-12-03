@@ -1,0 +1,881 @@
+---
+title: "Mini-Project: Morphometrics & Developmental Gene Expression"
+author: "Carl Herrmann, Maïwen Caudron-Herger"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    theme: cosmo
+editor_options:
+  markdown:
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5)
+```
+
+```{css, echo=FALSE}
+.hint-btn, .hint-all { background: #fff8e1; color: #8a5a00; border: 1px solid #f5b301; border-radius: 4px;
+            padding: 3px 12px; font-weight: 600; cursor: pointer; margin: 6px 0; }
+.hint-btn:hover, .hint-all:hover { background: #ffecb3; }
+.hint-body { display: none; background: #fff8e1; border-left: 4px solid #f5b301; border-radius: 4px;
+             padding: 6px 14px; margin: 4px 0 14px 0; }
+.hint-body.open { display: block; }
+```
+
+```{=html}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  function bodyOf(btn) {
+    var el = btn.parentElement && btn.parentElement.tagName === "P" ? btn.parentElement : btn;
+    var nx = el.nextElementSibling;
+    return nx && nx.classList.contains("hint-body") ? nx : null;
+  }
+  function setState(btn, open) {
+    var b = bodyOf(btn);
+    if (!b) return;
+    b.classList.toggle("open", open);
+    btn.textContent = open ? "💡 Hide hint" : "💡 Show hint";
+  }
+  var btns = document.querySelectorAll(".hint-btn");
+  btns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var b = bodyOf(btn);
+      setState(btn, b ? !b.classList.contains("open") : false);
+    });
+  });
+  var all = document.getElementById("toggle-all-hints");
+  if (all) {
+    all.addEventListener("click", function () {
+      var anyOpen = Array.prototype.some.call(document.querySelectorAll(".hint-body"),
+                                              function (x) { return x.classList.contains("open"); });
+      btns.forEach(function (btn) { setState(btn, !anyOpen); });
+      all.textContent = anyOpen ? "Show all hints" : "Hide all hints";
+    });
+  }
+});
+</script>
+```
+
+```{r libraries}
+# Install any missing packages by running these lines once in the Console:
+# install.packages(c("dplyr", "ggplot2", "tidyr", "palmerpenguins", "pheatmap"))
+
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(palmerpenguins)   # provides the 'penguins' dataset
+```
+
+------------------------------------------------------------------------
+
+Stuck?
+Every question has a **hint** that you can show and hide by clicking on the button above the code chunk.
+<button type="button" id="toggle-all-hints" class="hint-all">Show all hints</button>
+
+# Overview
+
+This mini-project has two independent parts that draw on everything you have practised so far:
+
+| Part       | Dataset                              | Recommended time |
+|------------|--------------------------------------|------------------|
+| **Part A** | Palmer Penguins (morphometrics)      | \~15 minutes     |
+| **Part B** | *Drosophila* EvoDevo gene expression | \~45 minutes     |
+
+Work through Part A first to warm up, then tackle Part B.
+
+------------------------------------------------------------------------
+
+# Part A – Palmer Penguins (15 min)
+
+## Background
+
+The `penguins` dataset (from the `palmerpenguins` R package) contains body measurements for **344 penguins** belonging to three species (*Adélie*, *Chinstrap*, and *Gentoo*) collected on three islands in the Palmer Archipelago, Antarctica.
+
+Variables:
+
+- `species` — penguin species
+- `island` — island of collection
+- `bill_length_mm` / `bill_depth_mm` — bill dimensions (mm)
+- `flipper_length_mm` — flipper length (mm)
+- `body_mass_g` — body mass (g)
+- `sex` — male / female
+
+```{r load-penguins}
+head(penguins)
+summary(penguins)
+```
+
+## A1 – Data exploration & cleanup
+
+**A1.1** How many penguins are there per species?
+Use `table()` or `group_by()` + `summarise()` with `n()`.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Two routes: `table(penguins$species)` for a quick count, or count the rows per group with dplyr:
+
+``` r
+penguins |> group_by(___) |> summarise(n = n())
+```
+:::
+
+```{r A1.1}
+# Your code here
+
+```
+
+**A1.2** Remove rows with missing values using `drop_na()`.
+Store the clean dataset in a variable called `pen`.
+How many rows were removed?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+`drop_na()` removes every row that contains at least one `NA` in any column.
+Compare the number of rows before and after with `nrow()`.
+
+``` r
+pen <- penguins |> ___
+nrow(penguins) - nrow(pen)
+```
+:::
+
+```{r A1.2}
+# Your code here
+
+```
+
+**A1.3** Calculate the mean and standard deviation of `flipper_length_mm` for each species.
+Use `group_by()` and `summarise()`.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Group first, then summarise with one function per statistic: `mean()` and `sd()`.
+On the clean data `pen` you do not need `na.rm = TRUE` (on `penguins` you would).
+
+``` r
+pen |> group_by(species) |> summarise(mean_flipper = mean(___), sd_flipper = sd(___))
+```
+:::
+
+```{r A1.3}
+# Your code here
+
+```
+
+## A2 – Visualisation
+
+**A2.1** Create a scatter plot of `bill_length_mm` (x-axis) vs. `flipper_length_mm` (y-axis), colouring the points by `species`.
+Add informative axis labels and a title.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Map the variables to aesthetics inside `aes()`, add a geometry, then label the axes:
+
+``` r
+ggplot(pen, aes(x = ___, y = ___, colour = ___)) +
+  geom_point() +
+  labs(x = "...", y = "...", title = "...")
+```
+:::
+
+```{r A2.1}
+# Your code here
+
+```
+
+**A2.2** Create side-by-side boxplots comparing `body_mass_g` across species.
+Do you observe differences between species?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Put the categorical variable on the x-axis and the numeric one on the y-axis:
+
+``` r
+ggplot(pen, aes(x = species, y = ___)) + geom_boxplot()
+```
+
+Compare the medians (thick lines) and the overlap of the boxes.
+Which species stands out?
+:::
+
+```{r A2.2}
+# Your code here
+
+```
+
+## A3 – Correlation
+
+**A3.1** Calculate the **Pearson correlation** between `bill_length_mm` and `flipper_length_mm` across all penguins in `pen`.
+Is there a positive or negative relationship?
+Does the scatter plot from A2.1 agree with this number?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+`cor(x, y)` computes the Pearson correlation by default.
+The sign gives the direction, the absolute value the strength (between −1 and 1).
+Extract a column with `pen$bill_length_mm`.
+Do the points in A2.1 trend upwards or downwards?
+:::
+
+```{r A3.1}
+# Your code here
+
+```
+
+**A3.2** Compute the **full correlation matrix** for all four numeric body measurements (`bill_length_mm`, `bill_depth_mm`, `flipper_length_mm`, `body_mass_g`) using `cor()`.
+Store the result in `pen_cor` and print it.
+Which pair of variables has the highest positive correlation?
+Which pair has the most negative correlation?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+``` r
+pen_cor <- pen |> select(___) |> cor()
+round(pen_cor, 2)
+```
+
+The diagonal is always 1 (a variable with itself), so ignore it.
+Look for the largest and the smallest value off the diagonal.
+The matrix is symmetric, so every pair appears twice.
+:::
+
+```{r A3.2}
+# Hint: select the four numeric columns first with select(), then apply cor()
+# Your code here
+
+```
+
+**A3.3** Compute the Pearson correlation between `bill_length_mm` and `flipper_length_mm` **separately for each species** using `group_by()` + `summarise()` with `cor()`.
+Do the within-species correlations differ from the overall correlation in A3.1?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+``` r
+pen |> group_by(species) |> summarise(r = cor(___, ___))
+```
+
+Compare with the pooled value from A3.1.
+Why could they differ?
+Look at the colours in A2.1: the species differ in *both* variables (this is known as Simpson's paradox).
+:::
+
+```{r A3.3}
+# Your code here
+
+```
+
+## A4 – Statistical test
+
+**A4.1** We want to test whether *Adélie* and *Chinstrap* penguins differ significantly in `bill_length_mm`.
+
+- Formulate H0 and H1.
+- Extract the bill lengths for each species using `filter()`.
+- Perform an appropriate t-test (think: one- or two-sided?).
+- Interpret the result at α = 0.05.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+- H0 is the claim of "no difference": write it as an equation about the two population means. H1 is its negation, unless you have a reason to expect a direction (two-sided vs. one-sided).
+- Extract each group with `filter()` and `pull()`:
+
+``` r
+adelie    <- pen |> filter(species == "Adelie")    |> pull(bill_length_mm)
+chinstrap <- pen |> filter(species == "Chinstrap") |> pull(___)
+```
+
+- The two groups consist of *different* animals, so the test is unpaired. Check what `t.test(adelie, chinstrap)` does by default (`?t.test`).
+- Interpret: compare the p-value with α = 0.05 and look at the confidence interval of the difference – does it contain 0?
+:::
+
+```{r A4.1}
+# Your code here
+
+```
+
+> **Interpretation**: Write your answer here.
+
+------------------------------------------------------------------------
+
+# Part B – *Drosophila* Developmental Gene Expression (45 min)
+
+## Background
+
+The EvoDevo field studies how gene expression changes drive the evolution of body plans.
+One landmark resource is the modENCODE project, which systematically profiled gene expression across the full life cycle of *Drosophila melanogaster* (the fruit fly).
+
+We will work with a **curated subset** of this data: the **mean log2-expression of 1 000 genes** across **12 developmental stages**, from embryo to adult.
+
+| Stage ID | Description      |
+|----------|------------------|
+| E0.2     | Embryo 0–2 h     |
+| E2.4     | Embryo 2–4 h     |
+| E4.6     | Embryo 4–6 h     |
+| E6.8     | Embryo 6–8 h     |
+| E8.10    | Embryo 8–10 h    |
+| E10.12   | Embryo 10–12 h   |
+| L1       | 1st instar larva |
+| L2       | 2nd instar larva |
+| L3       | 3rd instar larva |
+| Pupa     | Pupal stage      |
+| AdF      | Adult female     |
+| AdM      | Adult male       |
+
+Each row is a gene, each column is a developmental stage.
+Expression values are **mean log2(RPKM + 1)** (a standard RNA-seq unit; higher = more expressed).
+
+```{r build-evodevo}
+# This chunk builds a realistic synthetic dataset with the same structure
+# as the real modENCODE data. It is seeded so every student gets identical numbers.
+set.seed(42)
+
+stages <- c("E0.2","E2.4","E4.6","E6.8","E8.10","E10.12",
+            "L1","L2","L3","Pupa","AdF","AdM")
+n_genes <- 1000
+
+# Three broad expression programmes (embryonic, larval, adult)
+programme <- sample(c("embryonic","larval","adult"), n_genes,
+                    replace = TRUE, prob = c(0.4, 0.35, 0.25))
+
+make_profile <- function(prog) {
+  base <- rnorm(12, mean = 5, sd = 0.5)
+  if (prog == "embryonic") base[1:6]   <- base[1:6]   + rnorm(6, 3, 0.8)
+  if (prog == "larval")    base[7:9]   <- base[7:9]   + rnorm(3, 4, 0.8)
+  if (prog == "adult")     base[10:12] <- base[10:12] + rnorm(3, 4, 0.8)
+  pmax(base + rnorm(12, 0, 0.3), 0)
+}
+
+expr_mat <- t(sapply(programme, make_profile))
+rownames(expr_mat) <- paste0("Gene", seq_len(n_genes))
+colnames(expr_mat) <- stages
+
+evodevo <- as.data.frame(expr_mat)
+
+# Annotation: which programme each gene belongs to
+gene_anno <- data.frame(gene      = rownames(evodevo),
+                         programme = programme,
+                         stringsAsFactors = FALSE)
+```
+
+------------------------------------------------------------------------
+
+## B1 – Exploring the dataset (5 min)
+
+**B1.1** What are the dimensions of `evodevo`?
+What do rows and columns represent?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+`dim()` returns rows × columns (or use `nrow()` and `ncol()`); `head(evodevo)` shows the row and column names.
+Re-read the background above: each row is a ***, each column is a*** .
+:::
+
+```{r B1.1}
+# Your code here
+
+```
+
+**B1.2** Use `apply()` to compute the **mean expression** of each gene across all stages (MARGIN = 1).
+Store the result in `gene_means`.
+Plot a histogram of `gene_means`.
+What does the distribution tell you?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+`apply(X, MARGIN, FUN)` applies `FUN` to each **row** (MARGIN = 1) or each **column** (MARGIN = 2).
+You want one number per gene, i.e. per row:
+
+``` r
+gene_means <- apply(evodevo, 1, ___)
+hist(gene_means, breaks = 30)
+```
+
+Which range do the values cover?
+One peak or several?
+:::
+
+```{r B1.2}
+# Your code here
+
+```
+
+## B2 – Variance filtering: selecting informative genes (5 min)
+
+Not all genes are useful for downstream analysis.
+Genes with **low variance** across developmental stages have roughly constant expression — they cannot help us distinguish stages from each other.
+We therefore filter to the most variable genes before computing correlations or running PCA.
+
+**B2.1** Use `apply()` with MARGIN = 1 to compute the **variance** of each gene across all stages.
+Store the result in `gene_vars`.
+Plot a histogram of `gene_vars`.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Same idea as in B1.2, with a different function: `apply(evodevo, 1, ___)`.
+Use `hist(gene_vars, breaks = 30)`.
+Is the distribution symmetric or skewed?
+What does that say about how many genes are nearly constant?
+:::
+
+```{r B2.1}
+# Your code here
+
+```
+
+**B2.2** Identify the top 25 % most variable genes (variance ≥ 75th percentile of `gene_vars`).
+Store their row indices in `i_topvar` and create a filtered data frame `evodevo_top`.
+How many genes remain?
+
+*Hint: use `quantile()` to get the 75th percentile, then `which()` to find genes above it.*
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+``` r
+thr <- quantile(gene_vars, probs = 0.75)
+i_topvar <- which(gene_vars >= ___)
+evodevo_top <- evodevo[___, ]
+nrow(evodevo_top)
+```
+
+You keep the top 25 % of 1000 genes, so expect about 250 rows.
+:::
+
+```{r B2.2}
+# Your code here
+
+```
+
+> **Why does filtering matter?** Genes with near-zero variance add noise to distance and correlation calculations without contributing any signal about developmental dynamics.
+> Try skipping this step later and see whether the PCA and heatmap look different!
+
+**B2.3** Compute the **mean expression per stage** across the top-variable genes using `apply()` with MARGIN = 2 (columns = stages).
+Store the result as `stage_means` and print it.
+Which stage has the highest mean expression?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Now you want one number per **stage**, i.e. per column, so MARGIN = 2.
+`names(which.max(stage_means))` gives the name of the stage with the highest mean.
+:::
+
+```{r B2.3}
+# Your code here
+
+```
+
+------------------------------------------------------------------------
+
+## B3 – Visualising expression dynamics (10 min)
+
+**B3.1** Convert `stage_means` into a data frame with columns `stage` and `mean_expr`.
+Plot the mean expression across developmental stages as a **line plot** (`geom_line()` + `geom_point()`).
+Order the stages correctly on the x-axis using `factor(stage, levels = stages)`.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+``` r
+df_stage <- data.frame(stage = names(stage_means), mean_expr = ___)
+ggplot(df_stage, aes(x = factor(stage, levels = ___), y = ___, group = 1)) +
+  geom_line() + geom_point()
+```
+
+`group = 1` is needed because the x-axis is a factor: without it ggplot does not know which points to connect with a line.
+:::
+
+```{r B3.1}
+# Your code here
+
+```
+
+**B3.2** Pick the **most variable gene** and plot its expression profile across all 12 stages as a line plot.
+
+*Hint: use `which.max(gene_vars)` to find its index.*
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+`which.max(gene_vars)` returns the *position* of the maximum (a named integer; the gene name is `names(...)`).
+A row of a data frame is again a data frame, so convert it with `as.numeric()` or `unlist()` before plotting:
+
+``` r
+idx     <- which.max(gene_vars)
+df_gene <- data.frame(stage = stages, expr = as.numeric(evodevo[idx, ]))
+```
+
+Then plot as in B3.1 (with `factor(..., levels = stages)` and `group = 1`).
+:::
+
+```{r B3.2}
+# Your code here
+
+```
+
+**B3.3** Using `pivot_longer()` from `tidyr`, reshape `evodevo_top` into a "long" data frame with columns `gene`, `stage`, and `expression`.
+Then use `geom_boxplot()` to show the distribution of expression values at each stage.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+After `pivot_longer()` each row is one gene at one stage, so a boxplot of `expression` per `stage` summarises all genes at that stage.
+Fix the order of the stages with `factor()`:
+
+``` r
+ggplot(evodevo_long, aes(x = factor(___, levels = stages), y = ___)) +
+  geom_boxplot()
+```
+:::
+
+```{r B3.3}
+# Hint:
+# evodevo_long <- evodevo_top |>
+#   tibble::rownames_to_column("gene") |>
+#   pivot_longer(cols = -gene, names_to = "stage", values_to = "expression")
+
+# Your code here
+
+```
+
+------------------------------------------------------------------------
+
+## B4 – Correlation between developmental stages (10 min)
+
+**B4.1** Compute the **Pearson correlation matrix** between all 12 developmental stages.
+Since columns are stages and rows are genes, `cor(evodevo_top)` already gives you a 12 × 12 stage–stage correlation matrix.
+Store the result in `stage_cor` and print it.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+`cor()` applied to a matrix or data frame correlates its **columns** with each other.
+Here the columns are stages, which is exactly what we want – no transposing needed.
+`round(stage_cor, 2)` makes the printout readable.
+:::
+
+```{r B4.1}
+# Your code here
+
+```
+
+**B4.2** Which two stages are **most correlated** with each other (excluding a stage correlated with itself)?
+Which two are **least correlated**?
+
+*Hint: set the diagonal to `NA` with `diag(stage_cor) <- NA`, then use `which(stage_cor == max(stage_cor, na.rm = TRUE), arr.ind = TRUE)` to find the positions.*
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Work on a copy, so that the diagonal of `stage_cor` is not lost for B4.3:
+
+``` r
+cor_nodiag <- stage_cor
+diag(cor_nodiag) <- NA
+which(cor_nodiag == max(cor_nodiag, na.rm = TRUE), arr.ind = TRUE)
+```
+
+The matrix is symmetric, so each pair appears twice (rows and columns swapped).
+`arr.ind = TRUE` gives row and column numbers; translate them to stage names with `rownames()`.
+Use `min()` for the least correlated pair.
+:::
+
+```{r B4.2}
+# Your code here
+
+```
+
+**B4.3** Visualise the stage–stage correlation matrix as a heatmap.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+`pheatmap(stage_cor)` is enough for a first heatmap.
+If it complains about missing values, the diagonal was set to `NA` earlier – recompute `stage_cor <- cor(evodevo_top)`.
+pheatmap also clusters the stages: which stages end up in the same branch?
+`display_numbers = TRUE` prints the values into the cells.
+
+For the interpretation, compare the block of embryonic stages (E…) with the adult stages (Ad…).
+:::
+
+```{r B4.3}
+library(pheatmap)
+# Your code here
+
+```
+
+> **Interpretation**: Do embryonic stages correlate more strongly with each other than with adult stages?
+> Write your answer here.
+
+------------------------------------------------------------------------
+
+## B5 – PCA on developmental stages (10 min)
+
+We now run PCA to explore whether developmental stages cluster by life-cycle phase.
+
+> **Important:** `prcomp()` expects **samples in rows**.
+> Here genes are rows and stages are columns, so we must **transpose**: `t(evodevo_top)`.
+
+**B5.1** Run PCA on the transposed top-variable expression matrix with `center = TRUE` and `scale. = TRUE`.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+``` r
+pca <- prcomp(___, center = ___, scale. = ___)
+```
+
+Note the dot in `scale.`.
+Check the shape of the transposed matrix with `dim(t(evodevo_top))`: you should get 12 rows (stages) and about 250 columns (genes).
+`summary(pca)` shows the variance of each PC.
+:::
+
+```{r B5.1}
+# Your code here
+
+```
+
+**B5.2** Create a **scree plot** showing the percentage of variance explained by the first 10 PCs.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+The variance of each PC is `pca$sdev^2`; the percentage is that divided by its sum, times 100:
+
+``` r
+var_expl <- ___ / sum(___) * 100
+df_scree <- data.frame(PC = 1:10, var = var_expl[1:10])
+```
+
+Plot with `geom_col()` (or `barplot()`).
+With only 12 stages there are at most 11 informative PCs.
+:::
+
+```{r B5.2}
+# Your code here
+
+```
+
+**B5.3** Plot the developmental stages in the space of **PC1 vs PC2**, coloured by broad life-cycle phase:
+
+- **Embryo**: E0.2–E10.12
+- **Larva**: L1, L2, L3
+- **Pupa**: Pupa
+- **Adult**: AdF, AdM
+
+*Hint: build a small annotation data frame with columns `stage` and `phase`, then merge it with the PCA scores using `left_join()`.*
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+The PCA scores are in `pca$x` (one row per stage, with the stage names as row names):
+
+``` r
+scores <- as.data.frame(pca$x) |> tibble::rownames_to_column("stage")
+anno <- data.frame(stage = stages,
+                   phase = c(rep("Embryo", 6), rep("Larva", 3), "Pupa", "Adult", "Adult"))
+plot_df <- left_join(scores, anno, by = "___")
+```
+
+Then `ggplot(plot_df, aes(x = PC1, y = PC2, colour = phase))` + `geom_point()`; `geom_text(aes(label = stage))` adds the stage names.
+You can put the % variance explained from B5.2 into the axis labels.
+:::
+
+```{r B5.3}
+# Your code here
+
+```
+
+> **Interpretation**: Do the stages cluster by developmental phase along PC1 or PC2?
+> Write your answer here.
+
+------------------------------------------------------------------------
+
+## B6 – Statistical comparison between life-cycle phases *(expert, 5 min)*
+
+**B6.1** For each gene in `evodevo_top`, compute its mean expression across the **embryonic** stages (E0.2–E10.12) and across the **adult** stages (AdF, AdM).
+Store these in vectors `mean_embryo` and `mean_adult`.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+Select columns by name; `stages[1:6]` are the embryonic stages.
+`rowMeans()` returns one mean per row (gene), or use `apply(..., 1, mean)` as before:
+
+``` r
+mean_embryo <- rowMeans(evodevo_top[, stages[1:6]])
+mean_adult  <- rowMeans(evodevo_top[, c("___", "___")])
+```
+:::
+
+```{r B6.1}
+# Your code here
+
+```
+
+**B6.2** Perform a **paired t-test** comparing embryonic vs. adult mean expression across all top-variable genes.
+
+- Formulate H0 and H1 before running the test.
+- Interpret the result at α = 0.05.
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+- Each gene is measured in both phases, so every gene is its own pair → `paired = TRUE`. H0 is a statement about the **mean of the paired differences** (embryo − adult).
+- The t-test assumes roughly normal differences. With many genes the CLT helps, but you can check with a histogram of `mean_embryo - mean_adult`, or compare with the non-parametric alternative `wilcox.test(..., paired = TRUE)` (chapter 8).
+- Look not only at the p-value, but also at the estimated mean difference and its confidence interval: a significant result is not automatically a large effect.
+:::
+
+```{r B6.2}
+# H0:
+# H1:
+
+# Your code here
+
+```
+
+**B6.3** Create a scatter plot of `mean_embryo` (x-axis) vs. `mean_adult` (y-axis).
+Add a diagonal reference line (`geom_abline(slope = 1, intercept = 0)`).
+How many genes are more highly expressed in adults vs. embryos?
+
+<button type="button" class="hint-btn">
+
+💡 Show hint
+
+</button>
+
+::: hint-body
+``` r
+ggplot(data.frame(mean_embryo, mean_adult), aes(x = ___, y = ___)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0)
+```
+
+Points above the diagonal have higher expression in adults than in embryos.
+To count them: `sum(mean_adult > mean_embryo)`.
+:::
+
+```{r B6.3}
+# Your code here
+
+```
+
+------------------------------------------------------------------------
+
+*Good luck! Ask for help if you get stuck — and remember: errors are part of coding!*

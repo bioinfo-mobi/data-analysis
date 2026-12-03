@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Analysis – Chapter 8 : Non-parametric tests &amp; proportion tests</title>
+<style>
+  :root{--ink:#1f2937;--mute:#6b7280;--line:#e5e7eb;--bg:#f8fafc;--card:#fff;--blue:#2563eb;--red:#dc2626;--green:#059669;--amber:#d97706;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header{background:#0f172a;color:#fff;padding:18px 24px}
+  header h1{margin:0;font-size:1.35rem;font-weight:650}
+  header p{margin:4px 0 0;color:#cbd5e1;font-size:.92rem}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px}
+  nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  nav button{border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:8px;font-size:.93rem;cursor:pointer;color:var(--ink)}
+  nav button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .panel{display:none}.panel.active{display:block}
+  .intro{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 16px;margin-bottom:14px;font-size:.94rem}
+  .intro ul{margin:6px 0 0 18px;padding:0}
+  .grid{display:grid;grid-template-columns:310px 1fr;gap:16px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .ctl{margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;font-size:.9rem;font-weight:600;margin-bottom:3px}
+  .ctl label span.v{font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%}
+  select{width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);font-size:.92rem}
+  button.act{background:var(--blue);color:#fff;border:0;border-radius:7px;padding:8px 12px;font-size:.9rem;cursor:pointer;margin-right:6px}
+  button.sec{background:#e5e7eb;color:var(--ink)}
+  .chk{font-size:.9rem;display:flex;align-items:center;gap:6px;margin:6px 0}
+  canvas{width:100%;display:block}
+  .stats{font-size:.9rem;margin-top:10px}
+  .stats table{border-collapse:collapse;width:100%}
+  .stats td,.stats th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}
+  .stats th{color:var(--mute);font-weight:600;font-size:.82rem}
+  .stats tr.hl td{background:#eff6ff;font-weight:650}
+  .formula{font-family:ui-monospace,Menlo,Consolas,monospace;background:#f1f5f9;border-radius:6px;padding:6px 8px;font-size:.88rem;margin:6px 0}
+  .note{color:var(--mute);font-size:.84rem;margin-top:6px}
+  .ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
+  h3{margin:2px 0 8px;font-size:1rem}
+  .qbox{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px 16px;margin-top:14px;font-size:.94rem}
+  .qbox h3{margin:0 0 6px;color:#92400e}
+  .qbox ol{margin:4px 0 0 20px;padding:0}.qbox li{margin:4px 0}
+  textarea.ta{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:.85rem;border:1px solid #e5e7eb;border-radius:6px;padding:6px}
+  table.ct{border-collapse:collapse}table.ct th{padding:4px 8px;font-size:.85rem;color:#6b7280;text-align:left}table.ct td{padding:2px 4px}
+  table.ct input{width:64px;padding:4px;border:1px solid #e5e7eb;border-radius:6px;font-size:.92rem}
+  .simbox{border:1px dashed #93c5fd;background:#f8fbff;border-radius:8px;padding:8px 10px;margin-bottom:14px;font-size:.9rem}
+  .stats code{background:#f1f5f9;padding:0 3px;border-radius:3px}
+  footer{color:var(--mute);font-size:.8rem;text-align:center;padding:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Chapter 8 · Non-parametric tests &amp; proportion tests</h1>
+  <p>Interactive companion – Data Analysis (Molecular Biotechnology). Move the sliders, edit the numbers and watch what changes.</p>
+</header>
+<div class="wrap">
+<nav id="nav">
+  <button data-tab="t1" class="active">1 · Wilcoxon rank-sum test</button>
+  <button data-tab="t3">2 · Wilcoxon signed-rank (paired)</button>
+  <button data-tab="t2">3 · t-test vs. Wilcoxon</button>
+  <button data-tab="t4">4 · Fisher exact test</button>
+  <button data-tab="t5">5 · Chi-square test</button>
+  <button data-tab="t6">6 · Fisher vs. chi-square</button>
+</nav>
+
+<!-- ================= TAB 1 ================= -->
+<section id="t1" class="panel active">
+  <div class="intro"><b>Idea.</b> When the data are not normal, we do not compare means but <b>ranks</b>. Merge both samples, rank all values from 1 to N, and add up the ranks of sample X: <b>R₁</b>. The statistic is <b>U = R₁ − n₁(n₁+1)/2</b>. If X is entirely below Y, U = 0; if X is entirely above Y, U = n₁·n₂; if the samples are well mixed, U ≈ n₁·n₂/2. The p-value is the <span style="color:#2563eb;font-weight:600">blue area</span> of the distribution of U under H₀ (all assignments of ranks to the two groups are equally likely).
+    <ul><li>Choose <b>Income: gender bias</b> and compare the Wilcoxon p-value with the t-test p-value.</li>
+    <li>Compare the two <b>separated</b> data sets: the values of Y are far higher in the second one, but U and the Wilcoxon p-value do not change. Only the <i>order</i> matters.</li>
+    <li>Edit the values (e.g. replace the largest value of X by 100) and watch which test reacts.</li>
+    <li><b>Where does the H₀ distribution come from?</b> If H₀ is true, the group labels X/Y carry no information: every way of choosing which n₁ of the N ranks belong to X is equally likely. Press <b>Shuffle labels 1000×</b>: the amber dots (U after randomly relabelling the same data) fall on the exact bars, and the share of shuffles at least as extreme as the observed U is a permutation p-value.</li>
+    <li>Use <b>n</b> and the <b>shift</b> slider to simulate data, then <b>Repeat experiment 1000×</b>: with shift 0 (H₀ true) about α of all experiments are significant; with a shift this share is the power.</li></ul></div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Data set</label>
+        <select id="t1set"><option value="income" selected>Income: gender bias (women vs. men)</option><option value="sim">Simulated samples (use the sliders below)</option><option value="sep1">Separated samples, small gap</option><option value="sep2">Separated samples, huge gap</option></select></div>
+      <div class="simbox"><b>Simulate samples</b><div class="note" style="margin:2px 0 8px">Moving a slider replaces the data below by simulated samples.</div>
+        <div class="ctl"><label>Population</label><select id="t1pop"><option value="gamma" selected>Gamma (skewed, as in the plenum)</option><option value="normal">Normal</option><option value="lognormal">Lognormal (very skewed)</option></select></div>
+        <div class="ctl"><label>Sample size n per group <span class="v" id="t1nV"></span></label><input type="range" id="t1n" min="3" max="50" step="1" value="10"></div>
+        <div class="ctl"><label>True shift of Y (in SD units); 0 = H₀ is true <span class="v" id="t1dV"></span></label><input type="range" id="t1d" min="0" max="2" step="0.1" value="0"></div>
+        <button class="act" id="t1new">Draw new samples</button></div>
+      <div class="ctl"><label>Sample X (red) – editable</label><textarea id="t1x" rows="2" class="ta"></textarea></div>
+      <div class="ctl"><label>Sample Y (blue) – editable</label><textarea id="t1y" rows="2" class="ta"></textarea></div>
+      <div class="ctl"><label>Alternative hypothesis H₁</label>
+        <select id="t1alt"><option value="two.sided" selected>two-sided: location of X ≠ location of Y</option><option value="greater">greater: X tends to be larger than Y</option><option value="less">less: X tends to be smaller than Y</option></select></div>
+      <div class="ctl"><label>Significance level α</label><select id="t1a"><option>0.1</option><option selected>0.05</option><option>0.01</option></select></div>
+      <div style="margin-top:4px"><button class="act" id="t1shuf">Shuffle labels 1000× (H₀)</button><button class="act sec" id="t1rep">Repeat experiment 1000×</button></div>
+      <div class="stats" id="t1rstats"></div>
+      <div class="stats" id="t1stats"></div>
+    </div>
+    <div class="card">
+      <h3>The data (black bar = mean)</h3>
+      <canvas id="t1v" style="height:110px"></canvas>
+      <h3 style="margin-top:12px">Merged and ranked – only the ranks enter the test</h3>
+      <canvas id="t1r" style="height:100px"></canvas>
+      <h3 style="margin-top:12px">Distribution of U under H₀ (all rank assignments equally likely)</h3>
+      <canvas id="t1u" style="height:240px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Choose <i>Income: gender bias</i>. Read off R₁ and U. Which p-value is smaller – Wilcoxon or Welch t-test? Which single value is responsible for the difference?</li>
+    <li>Compare <i>Separated, small gap</i> and <i>Separated, huge gap</i>. How do U, the Wilcoxon p-value and the t-test p-value change? Why does the rank test not see the larger gap?</li>
+    <li>In the first data set, replace the largest value of X by 100 (or the smallest by −100). Which statistic changes, which does not?</li>
+    <li>Simulate with shift 0 (H₀ true) and n = 10: press <i>Draw new samples</i> several times. Where does the observed U fall relative to n₁·n₂/2? What are the smallest and largest possible values of U?</li>
+    <li>Press <i>Shuffle labels 1000×</i> and compare the amber dots with the bars. Compare the permutation p-value with the exact p-value.</li>
+    <li>With shift 0, press <i>Repeat experiment 1000×</i>: which share of experiments is significant at α = 0.05? Then use shift 1 and n = 5, 10, 20 – how does the share change?</li></ol></div>
+</section>
+
+<!-- ================= TAB 3 ================= -->
+<section id="t3" class="panel">
+  <div class="intro"><b>Idea.</b> For paired data we look at the differences D = after − before. The <b>signed-rank test</b> ranks the absolute differences |D| and adds up the ranks of the positive differences (<b>W⁺</b>) and of the negative differences (<b>W⁻</b>). H₀: positive and negative differences have the same ranks, i.e. W⁺ ≈ W⁻ ≈ n(n+1)/4. The statistic is W = min(W⁺, W⁻) – the smaller, the more significant.
+    <ul><li>The data set of the lecture slides (weights before/after): check W⁻ = 11 and p = 0.000839.</li>
+    <li>Tick <b>replace the largest difference</b> and slide it up: the paired t-test reacts strongly, the signed-rank test does not (the largest difference is always rank n).</li>
+    <li>With only n = 5 pairs even the most extreme result cannot reach p &lt; 0.05 (two-sided): the number of possible rank patterns is only 2⁵ = 32.</li>
+    <li><b>Where does the H₀ distribution come from?</b> If H₀ is true, a difference is equally likely to be positive or negative, so each rank 1…n carries a + or − sign with probability ½: 2ⁿ equally likely sign patterns. Press <b>Flip signs 1000×</b> to draw random sign patterns for the current ranks – the amber dots (W⁺) fall on the exact bars.</li>
+    <li>Use <b>n</b> and <b>Δ</b> to simulate pairs; <b>Repeat experiment 1000×</b> shows the share of significant results (type I error for Δ = 0, power otherwise).</li></ul></div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Data set</label>
+        <select id="t3set"><option value="slides" selected>Slides: weight before/after (n = 17)</option><option value="small">Small example (n = 8)</option><option value="five">Five pairs, all increase</option><option value="sim">Simulated pairs (use the sliders below)</option></select></div>
+      <div class="simbox"><b>Simulate pairs</b><div class="note" style="margin:2px 0 8px">Moving a slider replaces the data below by simulated pairs (noise SD = 5).</div>
+        <div class="ctl"><label>Distribution of the noise</label><select id="t3err"><option value="normal" selected>Normal</option><option value="t2">t-distribution, df = 2 (heavy tails)</option></select></div>
+        <div class="ctl"><label>Number of pairs n <span class="v" id="t3nnV"></span></label><input type="range" id="t3nn" min="3" max="50" step="1" value="12"></div>
+        <div class="ctl"><label>True mean change Δ (after − before); 0 = H₀ is true <span class="v" id="t3ddV"></span></label><input type="range" id="t3dd" min="0" max="10" step="0.5" value="0"></div>
+        <button class="act" id="t3new">Draw new pairs</button></div>
+      <div class="ctl"><label>Before – editable</label><textarea id="t3x" rows="3" class="ta"></textarea></div>
+      <div class="ctl"><label>After – editable</label><textarea id="t3y" rows="3" class="ta"></textarea></div>
+      <div class="ctl"><label>Alternative hypothesis H₁ (for D = after − before)</label>
+        <select id="t3alt"><option value="two.sided" selected>two-sided: D ≠ 0</option><option value="greater">greater: D &gt; 0 (increase)</option><option value="less">less: D &lt; 0 (decrease)</option></select></div>
+      <label class="chk"><input type="checkbox" id="t3out"> replace the largest difference</label>
+      <div class="ctl"><label>… by the value <span class="v" id="t3oV"></span></label><input type="range" id="t3o" min="5" max="300" step="5" value="25"></div>
+      <div style="margin-top:4px"><button class="act" id="t3flip">Flip signs 1000× (H₀)</button><button class="act sec" id="t3rep">Repeat experiment 1000×</button></div>
+      <div class="stats" id="t3rstats"></div>
+      <div class="stats" id="t3stats"></div>
+    </div>
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><h3>Before → after (each line = one pair)</h3><canvas id="t3s" style="height:260px"></canvas></div>
+        <div><h3>Differences D, ordered by |D| (x = rank)</h3><canvas id="t3d" style="height:260px"></canvas></div>
+      </div>
+      <h3 style="margin-top:12px">Distribution of W⁺ under H₀ (all 2ⁿ sign patterns equally likely)</h3>
+      <canvas id="t3n" style="height:200px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Use the slides data set. Read off W⁺, W⁻ and the p-value. Does the result agree with the lecture (V = 11, p = 0.000839)? How does the paired t-test compare?</li>
+    <li>Tick <i>replace the largest difference</i> and move the slider from 25 to 300. Which p-value changes, which stays the same? Why?</li>
+    <li>Choose <i>Five pairs, all increase</i>: what is the smallest possible two-sided p-value for n = 5? Change the alternative to <i>greater</i> – what happens, and why?</li>
+    <li>In the small example, flip the sign of one large difference (swap its before/after values). How do W⁺, W⁻ and p react?</li>
+    <li>Simulate with Δ = 0 and n = 12, press <i>Flip signs 1000×</i> and compare the permutation p-value with the exact one. Then press <i>Repeat experiment 1000×</i>: is the share of significant results close to 5%? Try the heavy-tailed noise and Δ = 5 – which test (signed-rank or paired t) is more powerful?</li></ol></div>
+</section>
+
+<!-- ================= TAB 2 ================= -->
+<section id="t2" class="panel">
+  <div class="intro"><b>Idea.</b> We simulate many experiments with two groups of size n; group Y is shifted by a true difference δ (in units of the population SD). For every experiment we run the <b>Welch t-test</b> and the <b>Wilcoxon rank-sum test</b> and record the p-values.
+    <ul><li><b>δ = 0</b> (H₀ true): the share of significant results is the type I error – it should be ≈ α, and the p-values should be flat.</li>
+    <li><b>δ &gt; 0</b>: the share of significant results is the <b>power</b>. Which test detects the shift more often?</li>
+    <li>Switch between <i>normal</i>, <i>lognormal</i>, <i>exponential</i> and <i>t (df = 2)</i> populations. For normal data the Wilcoxon test loses almost nothing; for heavy tails it can gain a lot.</li></ul></div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Population</label>
+        <select id="t2pop"><option value="normal">Normal</option><option value="lognormal" selected>Lognormal (skewed)</option><option value="exp">Exponential (skewed)</option><option value="t2">t-distribution, df = 2 (heavy tails)</option><option value="uniform">Uniform</option></select></div>
+      <div class="ctl"><label>Samples per group n <span class="v" id="t2nV"></span></label><input type="range" id="t2n" min="3" max="100" step="1" value="10"></div>
+      <div class="ctl"><label>True shift δ (in SD units) <span class="v" id="t2dV"></span></label><input type="range" id="t2d" min="0" max="2" step="0.1" value="0"></div>
+      <div class="ctl"><label>Number of experiments <span class="v" id="t2MV"></span></label><input type="range" id="t2M" min="500" max="5000" step="500" value="2000"></div>
+      <div class="ctl"><label>Significance level α</label><select id="t2a"><option>0.1</option><option selected>0.05</option><option>0.01</option></select></div>
+      <div><button class="act" id="t2new">Run new experiments</button></div>
+      <div class="stats" id="t2stats"></div>
+    </div>
+    <div class="card">
+      <h3>Example: the two samples of the first experiment</h3>
+      <canvas id="t2d0" style="height:90px"></canvas>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px">
+        <div><h3>p-values: Welch t-test</h3><canvas id="t2h1" style="height:220px"></canvas></div>
+        <div><h3>p-values: Wilcoxon rank-sum</h3><canvas id="t2h2" style="height:220px"></canvas></div>
+      </div>
+      <h3 style="margin-top:12px">Share of significant results (p &lt; α); red line = α</h3>
+      <canvas id="t2b" style="height:170px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Normal population, δ = 0, n = 10: what share of experiments is significant for each test? Is that what you expect for α = 0.05?</li>
+    <li>Normal population, δ = 1, n = 10: compare the power of the two tests. How much does the Wilcoxon test lose?</li>
+    <li>Switch to <i>t (df = 2)</i> and then <i>lognormal</i> with δ = 1. Which test is now more powerful? Look at the example samples – why do outliers hurt the t-test?</li>
+    <li>Increase n to 50 and then 100 with the lognormal population and δ = 0.5. What happens to the power of both tests?</li></ol></div>
+</section>
+
+<!-- ================= TAB 4 ================= -->
+<section id="t4" class="panel">
+  <div class="intro"><b>Idea.</b> Two categorical variables → a <b>contingency table</b>. The row and column totals are fixed. If H₀ (no association, odds ratio OR = 1) is true, every way of distributing the iPhones among men and women is equally likely – the number <i>k</i> in the top-left cell follows a <b>hypergeometric distribution</b>. The p-value adds up the probabilities of all tables that are <b>as extreme or more extreme</b> than the observed one (<span style="color:#2563eb;font-weight:600">blue bars</span>).
+    <ul><li>Start with the toy table from the lecture (4, 1 / 2, 3): see all 5 possible tables with their probabilities. Check p<sub>2-sided</sub> = 0.5238 and p<sub>1-sided</sub> = 0.2619.</li>
+    <li>Multiply all counts by 2 or 3: the odds ratio stays the same, but the p-value shrinks – more data, more evidence.</li>
+    <li>Switch between <i>two-sided</i>, <i>greater</i> and <i>less</i>.</li></ul></div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Example</label>
+        <select id="t4set"><option value="toy" selected>Lecture toy example: men/women × iPhone/other</option><option value="mobi">MoBi 2018/19 students</option><option value="extreme">Extreme table (5, 0 / 1, 4)</option></select></div>
+      <div class="ctl"><label>Contingency table (counts, editable)</label>
+        <table class="ct"><tr><th></th><th>iPhone</th><th>other</th></tr>
+        <tr><th>Men</th><td><input type="number" id="t4a" min="0" max="999" step="1" value="4"></td><td><input type="number" id="t4b" min="0" max="999" step="1" value="1"></td></tr>
+        <tr><th>Women</th><td><input type="number" id="t4c" min="0" max="999" step="1" value="2"></td><td><input type="number" id="t4d" min="0" max="999" step="1" value="3"></td></tr></table></div>
+      <div class="ctl"><label>Multiply all counts by <span class="v" id="t4fV"></span></label><input type="range" id="t4f" min="1" max="10" step="1" value="1"></div>
+      <div class="ctl"><label>Alternative hypothesis H₁</label>
+        <select id="t4alt"><option value="two.sided" selected>two-sided: OR ≠ 1</option><option value="greater">greater: OR &gt; 1 (more iPhones among men)</option><option value="less">less: OR &lt; 1</option></select></div>
+      <div class="ctl"><label>Significance level α</label><select id="t4al"><option>0.1</option><option selected>0.05</option><option>0.01</option></select></div>
+      <div class="stats" id="t4stats"></div>
+    </div>
+    <div class="card">
+      <h3>All possible tables with the same row and column totals: P(k = number of men with iPhone)</h3>
+      <canvas id="t4c0" style="height:280px"></canvas>
+      <div class="stats" id="t4list"></div>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Toy example: list all possible tables with their probabilities. Add up the right ones to reproduce the one-sided and two-sided p-values. Why is the two-sided p-value here exactly twice the one-sided one?</li>
+    <li>Multiply the counts by 2, 3, 5 and 10. The odds ratio does not change – what happens to the p-value, and at which factor does the result become significant?</li>
+    <li>Choose <i>MoBi 2018/19</i>. Is there a significant difference in iPhone use between men and women? Check whether the two-sided p-value equals 2 × the smaller one-sided p-value.</li>
+    <li>Choose the extreme table (5, 0 / 1, 4). Why is the sample odds ratio infinite, and is the result significant?</li></ol></div>
+</section>
+
+<!-- ================= TAB 5 ================= -->
+<section id="t5" class="panel">
+  <div class="intro"><b>Idea.</b> The chi-square test compares the <b>observed</b> counts O with the counts E <b>expected under H₀</b> (no association): E = (row total × column total) / N. The statistic is <b>χ² = Σ (O − E)² / E</b>, which follows a χ²-distribution with <b>df = (rows − 1) × (columns − 1)</b>. Large deviations → large χ² → small p. The test is always an <b>upper-tail</b> test.
+    <ul><li>The iPhone example (14, 30 / 5, 20) from the lecture: χ² = 0.6022 with continuity correction – not significant.</li>
+    <li>Use the multiplier: the same <i>proportions</i> with more individuals become significant.</li>
+    <li>The 2×3 side-effect table shows df = 2; look at which cell contributes most to χ².</li></ul></div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Example</label>
+        <select id="t5set"><option value="iphone" selected>iPhone: men/women × iPhone/other (2×2)</option><option value="drug">Side effects: Drug A/B × weak/medium/strong (2×3)</option><option value="small">Small counts (2×2)</option></select></div>
+      <div class="ctl"><label>Observed counts (editable)</label>
+        <table class="ct" id="t5tab"></table></div>
+      <div class="ctl"><label>Multiply all counts by <span class="v" id="t5fV"></span></label><input type="range" id="t5f" min="1" max="10" step="1" value="1"></div>
+      <label class="chk"><input type="checkbox" id="t5y" checked> continuity correction (Yates) – only for 2×2, R default</label>
+      <div class="ctl"><label>Significance level α</label><select id="t5a"><option>0.1</option><option selected>0.05</option><option>0.01</option></select></div>
+      <div class="stats" id="t5stats"></div>
+    </div>
+    <div class="card">
+      <h3>Observed vs. expected counts per cell</h3>
+      <canvas id="t5b" style="height:230px"></canvas>
+      <h3 style="margin-top:12px">χ²-distribution under H₀ (blue area = p-value, red = rejection region)</h3>
+      <canvas id="t5c" style="height:230px"></canvas>
+      <div class="stats" id="t5tabs"></div>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>iPhone example: note χ² and p with and without the Yates correction. Why is the corrected p-value larger?</li>
+    <li>Increase the multiplier step by step. At which factor does the (unchanged) difference between men and women become significant? What does this say about “significant” vs. “large”?</li>
+    <li>Side-effect table (2×3): what are df, χ² and p? Which cell has the largest contribution (O − E)²/E?</li>
+    <li>Choose <i>Small counts</i>: which warning appears? Compare the p-value with the Fisher test in tab 4 for the same table.</li></ol></div>
+</section>
+
+<!-- ================= TAB 6 ================= -->
+<section id="t6" class="panel">
+  <div class="intro"><b>Idea.</b> Fisher's exact test is <b>exact</b> but conservative for discrete data; the chi-square test relies on a <b>large-sample approximation</b> (rule of thumb: expected counts ≥ 5). We simulate two groups with n individuals each and true proportions p₁ and p₂, and run Fisher, χ² with continuity correction (R default) and χ² without correction.
+    <ul><li><b>p₁ = p₂</b> (H₀ true): the share of significant results should be ≈ α. Which test over- or undershoots for small n?</li>
+    <li>Increase n: the three tests converge.</li>
+    <li><b>p₁ ≠ p₂</b>: the share of significant results is the power.</li>
+    <li>The curves on the right show P(p ≤ x) under H₀. A valid test lies on or below the diagonal.</li></ul></div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Individuals per group n <span class="v" id="t6nV"></span></label><input type="range" id="t6n" min="5" max="200" step="1" value="15"></div>
+      <div class="ctl"><label>True proportion group 1: p₁ <span class="v" id="t6p1V"></span></label><input type="range" id="t6p1" min="0.02" max="0.98" step="0.01" value="0.3"></div>
+      <div class="ctl"><label>True proportion group 2: p₂ <span class="v" id="t6p2V"></span></label><input type="range" id="t6p2" min="0.02" max="0.98" step="0.01" value="0.3"></div>
+      <div class="ctl"><label>Number of experiments <span class="v" id="t6MV"></span></label><input type="range" id="t6M" min="1000" max="10000" step="1000" value="3000"></div>
+      <div class="ctl"><label>Significance level α</label><select id="t6a"><option>0.1</option><option selected>0.05</option><option>0.01</option></select></div>
+      <div><button class="act" id="t6new">Run new experiments</button></div>
+      <div class="stats" id="t6stats"></div>
+    </div>
+    <div class="card">
+      <h3>Share of significant results (p &lt; α); red line = α</h3>
+      <canvas id="t6b" style="height:200px"></canvas>
+      <h3 style="margin-top:12px">Cumulative distribution of the p-values, P(p ≤ x)</h3>
+      <canvas id="t6e" style="height:280px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>p₁ = p₂ = 0.3, n = 15: which of the three tests has a type I error closest to α, and which is clearly conservative?</li>
+    <li>Increase n to 50, 100 and 200. Do the differences between the tests disappear?</li>
+    <li>Set p₁ = p₂ = 0.1 and n = 10: expected counts are now below 5. What happens to the three error rates?</li>
+    <li>Set p₁ = 0.3, p₂ = 0.6, n = 30: compare the power of the three tests. Is the test with the highest power always the best choice? (Look at the error rate under H₀.)</li></ol></div>
+</section>
+
+</div>
+<footer>Everything runs locally in your browser – no internet connection needed.</footer>
+
+<script>
+"use strict";
+/* ---------- numerics ---------- */
+const SQ2PI=Math.sqrt(2*Math.PI);
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z);const r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r;}
+const normCdf=x=>0.5*erfc(-x/Math.SQRT2);
+const normPdf=x=>Math.exp(-x*x/2)/SQ2PI;
+function normInv(p){const a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00],b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01],c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00],d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];const pl=0.02425,ph=1-pl;let q,r;if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}if(p>ph){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}q=p-0.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
+function lgamma(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,tmp=x+5.5;tmp-=(x+0.5)*Math.log(tmp);let ser=1.000000000190015;for(let j=0;j<6;j++)ser+=c[j]/++y;return -tmp+Math.log(2.5066282746310005*ser/x);}
+function betacf(a,b,x){const FP=1e-300;let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<FP)d=FP;d=1/d;let h=d;for(let m=1;m<=300;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<FP)d=FP;c=1+aa/c;if(Math.abs(c)<FP)c=FP;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<FP)d=FP;c=1+aa/c;if(Math.abs(c)<FP)c=FP;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<3e-14)break;}return h;}
+function betai(a,b,x){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));return x<(a+1)/(a+b+2)?bt*betacf(a,b,x)/a:1-bt*betacf(b,a,1-x)/b;}
+function tCdf(t,v){if(v>1000)return normCdf(t*(1-1/(4*v))/Math.sqrt(1+t*t/(2*v)));const ib=betai(v/2,0.5,v/(v+t*t));return t>=0?1-0.5*ib:0.5*ib;}
+function tPdf(t,v){return Math.exp(lgamma((v+1)/2)-lgamma(v/2))/Math.sqrt(v*Math.PI)*Math.pow(1+t*t/v,-(v+1)/2);}
+function tInv(p,v){if(p<0.5)return -tInv(1-p,v);if(v>1000){const z=normInv(p);return z+(z**3+z)/(4*v)+(5*z**5+16*z**3+3*z)/(96*v*v);}let lo=0,hi=1;while(tCdf(hi,v)<p&&hi<1e7)hi*=2;for(let i=0;i<70;i++){const mid=(lo+hi)/2;if(tCdf(mid,v)<p)lo=mid;else hi=mid;}return (lo+hi)/2;}
+
+/* ---------- random numbers ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function makeGen(seed){const u=mulberry32(seed);let spare=null;const z=()=>{if(spare!==null){const s=spare;spare=null;return s;}let a=0;while(a===0)a=u();const b=u(),r=Math.sqrt(-2*Math.log(a));spare=r*Math.sin(2*Math.PI*b);return r*Math.cos(2*Math.PI*b);};return {u,z};}
+const newSeed=()=>Math.floor(Math.random()*2**31);
+
+/* ---------- populations ---------- */
+
+/* ---------- canvas helpers ---------- */
+const COL={ink:'#1f2937',mute:'#6b7280',grid:'#e5e7eb',blue:'#2563eb',red:'#dc2626',green:'#059669',amber:'#d97706',purple:'#7c3aed'};
+function setup(c){const dpr=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.font='12px -apple-system,Segoe UI,Roboto,sans-serif';return{ctx,w,h};}
+function frame(w,h,m,x0,x1,y0,y1,logx){const L=m.l,R=w-m.r,T=m.t,B=h-m.b;const fx=logx?(x=>Math.log(x)):(x=>x);const a=fx(x0),b=fx(x1);return{L,R,T,B,sx:x=>L+(fx(x)-a)/(b-a)*(R-L),sy:y=>B-(y-y0)/(y1-y0)*(B-T)};}
+function niceTicks(min,max,n){const span=max-min,raw=span/(n||6),mag=Math.pow(10,Math.floor(Math.log10(raw))),r=raw/mag,step=(r<1.5?1:r<3?2:r<7?5:10)*mag,out=[];for(let v=Math.ceil(min/step-1e-9)*step;v<=max+1e-9;v+=step)out.push(+v.toFixed(10));return out;}
+const fmt=v=>Math.abs(v)<1e-9?'0':(+v.toPrecision(3)).toString();
+function axisX(ctx,f,ticks,label){ctx.strokeStyle=COL.mute;ctx.fillStyle=COL.mute;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(f.L,f.B);ctx.lineTo(f.R,f.B);ctx.stroke();ctx.textAlign='center';ctx.textBaseline='top';for(const t of ticks){const x=f.sx(t);ctx.beginPath();ctx.moveTo(x,f.B);ctx.lineTo(x,f.B+4);ctx.stroke();ctx.fillText(fmt(t),x,f.B+6);}if(label){ctx.fillText(label,(f.L+f.R)/2,f.B+22);}}
+function axisY(ctx,f,ticks,label){ctx.strokeStyle=COL.mute;ctx.fillStyle=COL.mute;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(f.L,f.T);ctx.lineTo(f.L,f.B);ctx.stroke();ctx.textAlign='right';ctx.textBaseline='middle';for(const t of ticks){const y=f.sy(t);ctx.beginPath();ctx.moveTo(f.L-4,y);ctx.lineTo(f.L,y);ctx.stroke();ctx.fillText(fmt(t),f.L-7,y);}if(label){ctx.save();ctx.translate(12,(f.T+f.B)/2);ctx.rotate(-Math.PI/2);ctx.textAlign='center';ctx.fillText(label,0,0);ctx.restore();}}
+function clipTo(ctx,f){ctx.save();ctx.beginPath();ctx.rect(f.L,f.T-2,f.R-f.L,f.B-f.T+4);ctx.clip();}
+function $(id){return document.getElementById(id);}
+
+/* ---------- descriptive & tests ---------- */
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const variance=a=>{const m=mean(a);return a.reduce((s,v)=>s+(v-m)*(v-m),0)/(a.length-1);};
+const sdv=a=>Math.sqrt(variance(a));
+function pFromT(t,df,alt){const lo=tCdf(t,df),up=1-lo;return alt==='greater'?up:alt==='less'?lo:Math.min(1,2*Math.min(lo,up));}
+function tOne(x,mu,alt){const n=x.length,m=mean(x),s=sdv(x),se=s/Math.sqrt(n),t=(m-mu)/se,df=n-1;return{n,m,s,se,t,df,p:pFromT(t,df,alt)};}
+function tStudent(x,y,alt){const n1=x.length,n2=y.length,m1=mean(x),m2=mean(y),v1=variance(x),v2=variance(y);const sp2=((n1-1)*v1+(n2-1)*v2)/(n1+n2-2);const se=Math.sqrt(sp2*(1/n1+1/n2));const t=(m1-m2)/se,df=n1+n2-2;return{t,df,p:pFromT(t,df,alt),m1,m2,se};}
+function tWelch(x,y,alt){const n1=x.length,n2=y.length,m1=mean(x),m2=mean(y),a=variance(x)/n1,b=variance(y)/n2;const se=Math.sqrt(a+b);const t=(m1-m2)/se,df=(a+b)*(a+b)/(a*a/(n1-1)+b*b/(n2-1));return{t,df,p:pFromT(t,df,alt),m1,m2,se};}
+function tPaired(x,y,alt){const d=x.map((v,i)=>v-y[i]);return tOne(d,0,alt);}
+
+/* ---------- extra helpers ---------- */
+const fmtP=p=>p<1e-4?p.toExponential(1):p<0.001?p.toFixed(4):p.toFixed(3);
+function txt(ctx,s,x,y,col,align,base){ctx.fillStyle=col||COL.ink;ctx.textAlign=align||'left';ctx.textBaseline=base||'alphabetic';ctx.fillText(s,x,y);}
+function haloText(ctx,s,x,y,col,align,base){ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.textAlign=align||'left';ctx.textBaseline=base||'alphabetic';ctx.strokeText(s,x,y);ctx.fillStyle=col||COL.ink;ctx.fillText(s,x,y);}
+function vline(ctx,f,x,col,dash,lw){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=lw||1.5;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(f.sx(x),f.T);ctx.lineTo(f.sx(x),f.B);ctx.stroke();ctx.restore();}
+function hline(ctx,f,y,col,dash,lw){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=lw||1.5;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(f.L,f.sy(y));ctx.lineTo(f.R,f.sy(y));ctx.stroke();ctx.restore();}
+function dot(ctx,x,y,r,col,alpha){ctx.globalAlpha=alpha==null?1:alpha;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill();ctx.globalAlpha=1;}
+function rng(arr){let lo=Infinity,hi=-Infinity;for(const v of arr){if(v<lo)lo=v;if(v>hi)hi=v;}return[lo,hi];}
+function table(rows){return '<table>'+rows.map(r=>r.hl?`<tr class="hl"><td>${r[0]}</td><td>${r[1]}</td></tr>`:r.th?`<tr><th colspan="2">${r[0]}</th></tr>`:`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')+'</table>';}
+const verdict=(p,a)=>p<a?`<span class="bad">p &lt; α → reject H₀ (significant)</span>`:`<span class="ok">p ≥ α → H₀ cannot be rejected</span>`;
+
+/* shaded area under a pdf between a and b */
+function shade(ctx,f,pdf,a,b,col){if(b<=a)return;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(f.sx(a),f.sy(0));const N=120;for(let i=0;i<=N;i++){const x=a+(b-a)*i/N;ctx.lineTo(f.sx(x),f.sy(pdf(x)));}ctx.lineTo(f.sx(b),f.sy(0));ctx.closePath();ctx.fill();}
+function curve(ctx,f,fn,x0,x1,col,lw,dash){ctx.save();ctx.strokeStyle=col;ctx.lineWidth=lw||2;ctx.setLineDash(dash||[]);ctx.beginPath();const N=300;for(let i=0;i<=N;i++){const x=x0+(x1-x0)*i/N,y=fn(x);i?ctx.lineTo(f.sx(x),f.sy(y)):ctx.moveTo(f.sx(x),f.sy(y));}ctx.stroke();ctx.restore();}
+
+/* strip plot of several groups along x (horizontal) */
+function stripH(canvas,groups,opts){
+  const {ctx,w,h}=setup(canvas);const all=groups.flatMap(g=>g.x).concat(opts.extra||[]);let [lo,hi]=rng(all);const pad=(hi-lo||1)*.08;lo-=pad;hi+=pad;
+  const m={l:opts.lab?80:20,r:20,t:8,b:34};const f=frame(w,h,m,lo,hi,0,groups.length);
+  groups.forEach((g,k)=>{const yc=f.sy(groups.length-k-.5);const gen=makeGen(97+k);const jit=(f.B-f.T)/groups.length*.28;const r=g.x.length>150?2.2:g.x.length>40?3:4.5;
+    for(const v of g.x)dot(ctx,f.sx(v),yc+(gen.u()-.5)*2*jit,r,g.col,g.x.length>150?.35:.7);
+    const mu=mean(g.x);ctx.strokeStyle=COL.ink;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(f.sx(mu),yc-jit-6);ctx.lineTo(f.sx(mu),yc+jit+6);ctx.stroke();
+    if(opts.lab)txt(ctx,g.name,f.L-8,yc,g.col,'right','middle');});
+  if(opts.ref!=null){vline(ctx,f,opts.ref,COL.purple,[5,4],2);haloText(ctx,opts.refLab,f.sx(opts.ref)+4,f.T+10,COL.purple,'left','top');}
+  axisX(ctx,f,niceTicks(lo,hi,8),opts.xlab||'');
+}
+/*PURE-START*/
+/* ---------- extra distributions ---------- */
+const _lf=[0];function lfact(n){while(_lf.length<=n)_lf.push(_lf[_lf.length-1]+Math.log(_lf.length));return _lf[n];}
+function lchoose(n,k){return lfact(n)-lfact(k)-lfact(n-k);}
+function gammaQ(a,x){
+  if(x<=0)return 1;
+  if(x<a+1){let ap=a,sum=1/a,del=sum;for(let n=0;n<1000;n++){ap++;del*=x/ap;sum+=del;if(Math.abs(del)<Math.abs(sum)*1e-15)break;}return Math.max(0,1-sum*Math.exp(-x+a*Math.log(x)-lgamma(a)));}
+  let b=x+1-a,c=1/1e-300,d=1/b,h=d;
+  for(let i=1;i<1000;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-15)break;}
+  return Math.exp(-x+a*Math.log(x)-lgamma(a))*h;
+}
+const chi2Sf=(x,k)=>x<=0?1:gammaQ(k/2,x/2);
+const chi2Pdf=(x,k)=>x<=0?0:Math.exp((k/2-1)*Math.log(x)-x/2-(k/2)*Math.LN2-lgamma(k/2));
+function chi2Inv(alpha,k){let lo=0,hi=10;while(chi2Sf(hi,k)>alpha&&hi<1e5)hi*=2;for(let i=0;i<80;i++){const m=(lo+hi)/2;if(chi2Sf(m,k)>alpha)lo=m;else hi=m;}return (lo+hi)/2;}
+
+/* ---------- ranks ---------- */
+function ranksOf(a){const idx=a.map((v,i)=>[v,i]).sort((p,q)=>p[0]-q[0]),r=new Array(a.length);
+  for(let i=0;i<idx.length;){let j=i;while(j+1<idx.length&&idx[j+1][0]===idx[i][0])j++;const rk=(i+j)/2+1;for(let k=i;k<=j;k++)r[idx[k][1]]=rk;i=j+1;}return r;}
+function tieSum(a){const s=[...a].sort((p,q)=>p-q);let t3=0,ties=false;for(let i=0;i<s.length;){let j=i;while(j+1<s.length&&s[j+1]===s[i])j++;const t=j-i+1;if(t>1){ties=true;t3+=t*t*t-t;}i=j+1;}return{ties,t3};}
+
+/* ---------- Wilcoxon rank-sum (Mann-Whitney) ---------- */
+const _uC=new Map();
+function uDist(m,n){const key=m+','+n;if(_uC.has(key))return _uC.get(key);
+  const L=m*n+1,c=new Float64Array(L);c[0]=1;
+  for(let i=1;i<=m;i++){const k=n+i;for(let u=L-1;u>=k;u--)c[u]-=c[u-k];for(let u=i;u<L;u++)c[u]+=c[u-i];}
+  let tot=0;for(let u=0;u<L;u++){if(c[u]<0)c[u]=0;tot+=c[u];}
+  const pr=new Float64Array(L),cd=new Float64Array(L);let s=0;for(let u=0;u<L;u++){pr[u]=c[u]/tot;s+=pr[u];cd[u]=s;}
+  const o={pr,cd};_uC.set(key,o);return o;}
+function wilcoxRankSum(x,y,alt){
+  const n1=x.length,n2=y.length,z=x.concat(y),r=ranksOf(z),N=n1+n2;
+  let R1=0,R2=0;for(let i=0;i<N;i++){if(i<n1)R1+=r[i];else R2+=r[i];}
+  const U1=R1-n1*(n1+1)/2,U2=n1*n2-U1,ts=tieSum(z);let p,method;
+  if(!ts.ties&&n1<50&&n2<50){const D=uDist(n1,n2),u=Math.round(U1),lo=D.cd[u],up=u>0?1-D.cd[u-1]:1;
+    p=alt==='greater'?up:alt==='less'?lo:Math.min(1,2*Math.min(lo,up));method='exact';}
+  else{const mu=n1*n2/2,sg=Math.sqrt(n1*n2/12*((N+1)-ts.t3/(N*(N-1))));
+    const corr=alt==='two.sided'?Math.sign(U1-mu)*.5:alt==='greater'?.5:-.5,zz=(U1-mu-corr)/sg;
+    p=alt==='greater'?1-normCdf(zz):alt==='less'?normCdf(zz):Math.min(1,2*Math.min(normCdf(zz),1-normCdf(zz)));
+    method='normal approx.'+(ts.ties?', ties':'');}
+  return{n1,n2,R1,R2,U1,U2,p,method,ranks:r,ties:ts.ties};}
+
+/* ---------- Wilcoxon signed-rank ---------- */
+const _wC=new Map();
+function wDist(n){if(_wC.has(n))return _wC.get(n);const T=n*(n+1)/2,c=new Float64Array(T+1);c[0]=1;
+  for(let k=1;k<=n;k++)for(let s=T;s>=k;s--)c[s]+=c[s-k];
+  let tot=0;for(let s=0;s<=T;s++)tot+=c[s];const pr=new Float64Array(T+1),cd=new Float64Array(T+1);let acc=0;
+  for(let s=0;s<=T;s++){pr[s]=c[s]/tot;acc+=pr[s];cd[s]=acc;}const o={pr,cd,T};_wC.set(n,o);return o;}
+function signedRank(d0,alt){
+  const all=d0.map(v=>Math.round(v*1e9)/1e9),d=all.filter(v=>v!==0),n=d.length;if(n<1)return null;
+  const ab=d.map(Math.abs),r=ranksOf(ab);let Wp=0,Wm=0;d.forEach((v,i)=>{if(v>0)Wp+=r[i];else Wm+=r[i];});
+  const ts=tieSum(ab);let p,method;
+  if(!ts.ties&&n<50){const D=wDist(n),v=Math.round(Wp),lo=D.cd[v],up=v>0?1-D.cd[v-1]:1;
+    p=alt==='greater'?up:alt==='less'?lo:Math.min(1,2*Math.min(lo,up));method='exact';}
+  else{const mu=n*(n+1)/4,sg=Math.sqrt(n*(n+1)*(2*n+1)/24-ts.t3/48);
+    const corr=alt==='two.sided'?Math.sign(Wp-mu)*.5:alt==='greater'?.5:-.5,zz=(Wp-mu-corr)/sg;
+    p=alt==='greater'?1-normCdf(zz):alt==='less'?normCdf(zz):Math.min(1,2*Math.min(normCdf(zz),1-normCdf(zz)));
+    method='normal approx.'+(ts.ties?', ties':'');}
+  return{n,Wp,Wm,W:Math.min(Wp,Wm),p,method,ranks:r,d,ab,zeros:all.length-n};}
+
+/* ---------- proportion tests ---------- */
+function hyperDist(r1,c1,N){const kmin=Math.max(0,r1-(N-c1)),kmax=Math.min(r1,c1),ks=[],ps=[];
+  for(let k=kmin;k<=kmax;k++){ks.push(k);ps.push(Math.exp(lchoose(c1,k)+lchoose(N-c1,r1-k)-lchoose(N,r1)));}return{kmin,kmax,ks,ps};}
+function fisher(a,b,c,d,alt){const r1=a+b,c1=a+c,N=a+b+c+d,H=hyperDist(r1,c1,N),i=a-H.kmin;let p=0;
+  if(alt==='greater'){for(let j=i;j<H.ps.length;j++)p+=H.ps[j];}
+  else if(alt==='less'){for(let j=0;j<=i;j++)p+=H.ps[j];}
+  else{const pa=H.ps[i]*(1+1e-7);for(const q of H.ps)if(q<=pa)p+=q;}
+  return{p:Math.min(1,p),H,i};}
+function chisq(T,yates){
+  const R=T.length,C=T[0].length,rs=T.map(r=>r.reduce((s,v)=>s+v,0)),cs=T[0].map((_,j)=>T.reduce((s,r)=>s+r[j],0)),N=rs.reduce((s,v)=>s+v,0),df=(R-1)*(C-1);
+  const E=T.map((r,i)=>r.map((_,j)=>N?rs[i]*cs[j]/N:0));
+  if(!N||rs.some(v=>v===0)||cs.some(v=>v===0))return{E,contrib:T.map(r=>r.map(()=>0)),x:0,df,p:1,rs,cs,N,degenerate:true};
+  let x=0;const contrib=T.map((r,i)=>r.map((o,j)=>{let dl=Math.abs(o-E[i][j]);if(yates&&R===2&&C===2)dl=Math.max(0,dl-.5);const v=dl*dl/E[i][j];x+=v;return v;}));
+  return{E,contrib,x,df,p:chi2Sf(x,df),rs,cs,N};}
+/*PURE-END*/
+
+/* ---------- app helpers ---------- */
+const hl=a=>{a.hl=true;return a;};
+const pct=v=>(100*v).toFixed(1)+'%';
+const parseNums=s=>s.split(/[\s,;]+/).filter(t=>t!=='').map(Number).filter(isFinite);
+const C_X=COL.red,C_Y=COL.blue;
+function barChart(canvas,xs,ys,cols,o){
+  o=o||{};const {ctx,w,h}=setup(canvas),n=xs.length,dx=o.dx||1;
+  const x0=o.x0!=null?o.x0:xs[0]-.6*dx,x1=o.x1!=null?o.x1:xs[n-1]+.6*dx;
+  let ymax=o.ymax;if(!ymax){ymax=0;for(const v of ys)if(v>ymax)ymax=v;ymax=(ymax||1)*1.15;}
+  const f=frame(w,h,{l:58,r:14,t:16,b:o.xlab?44:30},x0,x1,0,ymax);
+  const bw=Math.max(1,Math.abs(f.sx(dx)-f.sx(0))*(o.gap!=null?o.gap:.82));
+  for(let i=0;i<n;i++){ctx.fillStyle=cols[i];const x=f.sx(xs[i]);ctx.fillRect(x-bw/2,f.sy(ys[i]),bw,f.sy(0)-f.sy(ys[i]));}
+  let xt=niceTicks(x0,x1,o.nt||8);if(!o.noint)xt=xt.filter(v=>Number.isInteger(v));
+  axisX(ctx,f,xt,o.xlab||'');axisY(ctx,f,niceTicks(0,ymax,5),o.ylab||'');
+  return{ctx,f,w,h,bw};
+}
+function rateBars(canvas,labels,vals,alpha,cols){
+  const {ctx,w,h}=setup(canvas);const ymax=Math.max(alpha*2,Math.max(...vals)*1.25,.1);
+  const f=frame(w,h,{l:58,r:14,t:14,b:34},0,labels.length,0,ymax);
+  vals.forEach((v,i)=>{const x0=f.sx(i+.2),x1=f.sx(i+.8);ctx.fillStyle=cols[i];ctx.fillRect(x0,f.sy(v),x1-x0,f.sy(0)-f.sy(v));
+    haloText(ctx,pct(v),(x0+x1)/2,f.sy(v)-4,COL.ink,'center','bottom');
+    txt(ctx,labels[i],(x0+x1)/2,f.B+8,COL.ink,'center','top');});
+  hline(ctx,f,alpha,COL.red,[5,4],2);haloText(ctx,'α = '+alpha,f.R-2,f.sy(alpha)-3,COL.red,'right','bottom');
+  axisY(ctx,f,niceTicks(0,ymax,5),'');
+  ctx.strokeStyle=COL.mute;ctx.beginPath();ctx.moveTo(f.L,f.B);ctx.lineTo(f.R,f.B);ctx.stroke();
+}
+function histP(ps,nb){const c=new Array(nb).fill(0);for(const p of ps)c[Math.min(nb-1,Math.floor(p*nb))]++;return c.map(v=>v/ps.length*nb);}
+function p4(p){return isFinite(p)?fmtP(p):'–';}
+
+/* =============================================================
+   TAB 1: Wilcoxon rank-sum
+   ============================================================= */
+const INC_W=[400,550,650,900,950,1200,1600],INC_M=[0,500,600,750,800,1000,1100,1500,1800,1900,2000,2200,3500];
+let S1=newSeed(),T1emp=null;
+function t1sim(){const pop=POP2[$('t1pop').value],n=+$('t1n').value,dl=+$('t1d').value,g=makeGen(S1),x=[],y=[];
+  for(let i=0;i<n;i++)x.push(+pop.s(g).toFixed(3));for(let i=0;i<n;i++)y.push(+(pop.s(g)+dl*pop.sd).toFixed(3));
+  $('t1x').value=x.join(', ');$('t1y').value=y.join(', ');T1emp=null;$('t1rstats').innerHTML='';t1draw();}
+function t1load(){const k=$('t1set').value;let x,y;T1emp=null;$('t1rstats').innerHTML='';if(k==='sim'){t1sim();return;}
+  if(k==='income'){x=INC_W;y=INC_M;}
+  else if(k==='sep1'){x=[1,1.2,1.3,1.4];y=[1.5,1.45,1.6,1.7];}
+  else if(k==='sep2'){x=[1,1.2,1.3,1.4];y=[4.5,4.45,4.6,4.7];}
+  $('t1x').value=x.join(', ');$('t1y').value=y.join(', ');t1draw();}
+function t1draw(){
+  $('t1nV').textContent=$('t1n').value;$('t1dV').textContent=(+$('t1d').value).toFixed(1);
+  const x=parseNums($('t1x').value),y=parseNums($('t1y').value),alt=$('t1alt').value,a=+$('t1a').value;
+  if(x.length<2||y.length<2){$('t1stats').innerHTML='<p class="note">Please enter at least 2 values in each sample.</p>';return;}
+  const r=wilcoxRankSum(x,y,alt),tw=tWelch(x,y,alt),n1=r.n1,n2=r.n2,N=n1+n2,mn=n1*n2;
+  stripH($('t1v'),[{name:'X',x:x,col:C_X},{name:'Y',x:y,col:C_Y}],{lab:true,xlab:'value'});
+  {const {ctx,w,h}=setup($('t1r'));const f=frame(w,h,{l:60,r:20,t:8,b:30},.3,N+.7,0,2);
+   for(let i=0;i<N;i++){const yy=i<n1?f.sy(1.5):f.sy(.5);dot(ctx,f.sx(r.ranks[i]),yy,N>40?3:5.5,i<n1?C_X:C_Y,.85);
+     if(N<=26)txt(ctx,String(r.ranks[i]),f.sx(r.ranks[i]),yy-10,COL.mute,'center','bottom');}
+   txt(ctx,'X',f.L-8,f.sy(1.5),C_X,'right','middle');txt(ctx,'Y',f.L-8,f.sy(.5),C_Y,'right','middle');
+   axisX(ctx,f,N<=26?Array.from({length:N},(_,i)=>i+1):niceTicks(1,N,10),'rank in merged sample');}
+  {const lowT=Math.min(r.U1,r.U2),upT=Math.max(r.U1,r.U2);
+   const inTail=u=>alt==='greater'?u>=r.U1-1e-9:alt==='less'?u<=r.U1+1e-9:(u<=lowT+1e-9||u>=upT-1e-9);
+   const E=T1emp&&T1emp.mn===mn?T1emp:null;let emax=0;if(E)for(let u=0;u<=mn;u++)emax=Math.max(emax,E.counts[u]/E.M);
+   const overlay=(ctx,f)=>{if(!E)return;for(let u=0;u<=mn;u++)if(E.counts[u]>0)dot(ctx,f.sx(u),f.sy(E.counts[u]/E.M),mn>200?2.6:4.5,E.color,.95);haloText(ctx,'● '+E.label,f.R-4,f.T+2,E.color,'right','top');};
+   if(r.method==='exact'){const D=uDist(n1,n2),xs=[],ys=[],cs=[];let pm=0;for(let u=0;u<=mn;u++){xs.push(u);ys.push(D.pr[u]);pm=Math.max(pm,D.pr[u]);cs.push(inTail(u)?COL.blue:'#cbd5e1');}
+     const B=barChart($('t1u'),xs,ys,cs,{x0:-.5,x1:mn+.5,xlab:'U (statistic for sample X)',ylab:'probability',nt:10,ymax:Math.max(pm,emax)*1.15});overlay(B.ctx,B.f);
+     vline(B.ctx,B.f,r.U1,COL.purple,[],2.5);haloText(B.ctx,'observed U = '+r.U1,B.f.sx(r.U1)+(r.U1<mn/2?6:-6),B.f.T+10,COL.purple,r.U1<mn/2?'left':'right','top');}
+   else{const {ctx,w,h}=setup($('t1u'));const mu=mn/2,sg=Math.sqrt(mn/12*((N+1)));const pdf=u=>normPdf((u-mu)/sg)/sg;
+     const f=frame(w,h,{l:58,r:14,t:16,b:44},0,mn,0,Math.max(pdf(mu),emax)*1.15);
+     if(alt==='two.sided'){shade(ctx,f,pdf,0,lowT,'rgba(37,99,235,.35)');shade(ctx,f,pdf,upT,mn,'rgba(37,99,235,.35)');}
+     else if(alt==='greater')shade(ctx,f,pdf,r.U1,mn,'rgba(37,99,235,.35)');else shade(ctx,f,pdf,0,r.U1,'rgba(37,99,235,.35)');
+     curve(ctx,f,pdf,0,mn,COL.ink,2);vline(ctx,f,r.U1,COL.purple,[],2.5);
+     haloText(ctx,'observed U = '+r.U1,f.sx(r.U1)+(r.U1<mn/2?6:-6),f.T+10,COL.purple,r.U1<mn/2?'left':'right','top');
+     axisX(ctx,f,niceTicks(0,mn,8),'U (normal approximation)');axisY(ctx,f,niceTicks(0,Math.max(pdf(mu),emax)*1.15,5),'density');overlay(ctx,f);}}
+  const mrx=r.R1/n1,mry=r.R2/n2;
+  $('t1stats').innerHTML=table([
+    ['n₁ (X) / n₂ (Y)',n1+' / '+n2],
+    ['R₁ = sum of ranks of X',r.R1],['R₂ = sum of ranks of Y',r.R2],
+    ['mean rank X / Y',mrx.toFixed(2)+' / '+mry.toFixed(2)],
+    ['U₁ = R₁ − n₁(n₁+1)/2',r.U1],['U₂ = n₁n₂ − U₁',r.U2],['expected U under H₀',mn/2],
+    hl(['Wilcoxon p-value ('+r.method+')',p4(r.p)]),
+    ['Welch t-test p-value',p4(tw.p)],
+    ['Wilcoxon at α = '+a,verdict(r.p,a)]]);
+}
+['t1x','t1y'].forEach(id=>$(id).addEventListener('input',()=>{T1emp=null;$('t1rstats').innerHTML='';t1draw();}));
+['t1n','t1d'].forEach(id=>$(id).addEventListener('input',()=>{$('t1set').value='sim';t1sim();}));
+$('t1pop').addEventListener('change',()=>{$('t1set').value='sim';t1sim();});
+['t1alt','t1a'].forEach(id=>$(id).addEventListener('change',t1draw));
+$('t1set').addEventListener('change',t1load);
+$('t1new').onclick=()=>{S1=newSeed();$('t1set').value='sim';t1sim();};
+function t1tail(U,r,alt){const lo=Math.min(r.U1,r.U2),up=Math.max(r.U1,r.U2);return alt==='greater'?U>=r.U1-1e-9:alt==='less'?U<=r.U1+1e-9:(U<=lo+1e-9||U>=up-1e-9);}
+$('t1shuf').onclick=()=>{const x=parseNums($('t1x').value),y=parseNums($('t1y').value),alt=$('t1alt').value;if(x.length<2||y.length<2)return;
+  const r=wilcoxRankSum(x,y,alt),n1=x.length,N=x.length+y.length,mn=n1*y.length,M=1000,g=makeGen(newSeed()),idx=Array.from({length:N},(_,i)=>i),counts=new Float64Array(mn+1);let hit=0;
+  for(let m=0;m<M;m++){let R=0;for(let i=0;i<n1;i++){const j=i+Math.floor(g.u()*(N-i));const t=idx[i];idx[i]=idx[j];idx[j]=t;R+=r.ranks[idx[i]];}
+    const U=R-n1*(n1+1)/2;counts[Math.max(0,Math.min(mn,Math.round(U)))]++;if(t1tail(U,r,alt))hit++;}
+  T1emp={counts,M,mn,color:COL.amber,label:'U after 1000 random relabellings of the same data'};t1draw();
+  $('t1rstats').innerHTML=`<p><b>Shuffle test:</b> in <b>${(100*hit/M).toFixed(1)}%</b> of 1000 random relabellings U was at least as extreme as the observed U = ${r.U1} (permutation p ≈ ${(hit/M).toFixed(3)}; exact p = ${p4(r.p)}).</p>`;};
+$('t1rep').onclick=()=>{S1=S1;const pop=POP2[$('t1pop').value],n=+$('t1n').value,dl=+$('t1d').value,alt=$('t1alt').value,a=+$('t1a').value,M=1000,g=makeGen(newSeed()),counts=new Float64Array(n*n+1);let rw=0,rt=0;
+  for(let m=0;m<M;m++){const x=[],y=[];for(let i=0;i<n;i++)x.push(pop.s(g));for(let i=0;i<n;i++)y.push(pop.s(g)+dl*pop.sd);
+    const wr=wilcoxRankSum(x,y,alt);if(wr.p<a)rw++;if(tWelch(x,y,alt).p<a)rt++;counts[Math.max(0,Math.min(n*n,Math.round(wr.U1)))]++;}
+  $('t1set').value='sim';t1sim();T1emp={counts,M,mn:n*n,color:COL.green,label:'U in 1000 simulated experiments (current settings)'};t1draw();
+  $('t1rstats').innerHTML=`<p><b>1000 experiments</b> (n = ${n}, shift = ${dl.toFixed(1)} SD, α = ${a}): Wilcoxon significant in <b>${(rw/10).toFixed(1)}%</b>, Welch t-test in <b>${(rt/10).toFixed(1)}%</b> ${dl===0?'→ type I error (H₀ true), should be ≈ '+(100*(alt==='two.sided'?a:a)).toFixed(0)+'%':'→ power (H₀ false)'}.</p>`;};
+
+/* =============================================================
+   TAB 2: t-test vs Wilcoxon (simulation)
+   ============================================================= */
+const POP2={gamma:{s:g=>-Math.log(1-g.u())-Math.log(1-g.u()),sd:Math.SQRT2},normal:{s:g=>g.z(),sd:1},lognormal:{s:g=>Math.exp(g.z()),sd:2.161},exp:{s:g=>-Math.log(1-g.u()),sd:1},
+  t2:{s:g=>g.z()/Math.sqrt(-Math.log(1-g.u())),sd:1},uniform:{s:g=>g.u(),sd:.2887}};
+let S2=newSeed();
+function updT2labels(){$('t2nV').textContent=$('t2n').value;$('t2dV').textContent=(+$('t2d').value).toFixed(1);$('t2MV').textContent=$('t2M').value;}
+function t2draw(){
+  updT2labels();
+  const pop=POP2[$('t2pop').value],n=+$('t2n').value,dl=+$('t2d').value,M=+$('t2M').value,a=+$('t2a').value,g=makeGen(S2),sh=dl*pop.sd;
+  const pt=[],pw=[];let ex=null;
+  for(let e=0;e<M;e++){const x=[],y=[];for(let i=0;i<n;i++)x.push(pop.s(g));for(let i=0;i<n;i++)y.push(pop.s(g)+sh);
+    if(e===0)ex={x,y};pt.push(tWelch(x,y,'two.sided').p);pw.push(wilcoxRankSum(x,y,'two.sided').p);}
+  stripH($('t2d0'),[{name:'X',x:ex.x,col:C_X},{name:'Y (shifted)',x:ex.y,col:C_Y}],{lab:true,xlab:'value'});
+  const nb=20,centers=Array.from({length:nb},(_,i)=>(i+.5)/nb);
+  const h1=histP(pt,nb),h2=histP(pw,nb),ymax=Math.max(1.2,...h1,...h2)*1.1;
+  [['t2h1',h1],['t2h2',h2]].forEach(([id,hh])=>{const B=barChart($(id),centers,hh,centers.map(c=>c<a?COL.red:COL.blue),{x0:0,x1:1,dx:1/nb,gap:.9,ymax:ymax,noint:true,nt:5,xlab:'p-value',ylab:'density'});
+    hline(B.ctx,B.f,1,COL.mute,[4,3],1);});
+  const rt=pt.filter(p=>p<a).length/M,rw=pw.filter(p=>p<a).length/M,mx=Math.max(rt,rw,a);
+  rateBars($('t2b'),['Welch t-test','Wilcoxon rank-sum'],[rt,rw],a,[COL.purple,COL.green]);
+  $('t2stats').innerHTML=table([
+    Object.assign(['<b>'+(dl===0?'H₀ is true → type I error':'H₀ is false → power')+'</b>'],{th:true}),
+    hl(['Welch t-test: p < α',pct(rt)]),hl(['Wilcoxon: p < α',pct(rw)]),
+    ['expected if H₀ true',pct(a)],['Monte-Carlo error (±1 SE)','≈ '+(100*Math.sqrt(mx*(1-mx)/M)).toFixed(1)+'%'],
+    ['SD of the population (shift unit)',pop.sd]]);
+}
+['t2pop','t2a'].forEach(id=>$(id).addEventListener('change',t2draw));
+['t2n','t2d','t2M'].forEach(id=>$(id).addEventListener('input',t2draw));
+$('t2new').onclick=()=>{S2=newSeed();t2draw();};
+
+/* =============================================================
+   TAB 3: signed-rank test
+   ============================================================= */
+const PRE3={
+  slides:{x:[76.9,79.6,81.6,89.9,80.5,86.0,86.0,94.2,83.5,82.5,87.3,83.3,83.8,77.6,82.1,86.7,73.4],y:[76.8,76.7,77.8,93.8,75.2,91.5,91.7,101.6,92.5,91.9,98.0,94.3,95.2,90.7,95.5,100.3,94.9]},
+  small:{x:[5.1,4.8,6.0,5.5,5.9,6.3,5.2,4.9],y:[5.6,5.1,6.2,6.4,6.0,7.1,5.4,5.0]},
+  five:{x:[10,12,9,14,11],y:[11.2,13.5,10.1,16.3,12.9]}};
+let S3=newSeed(),T3emp=null,LAST3=null;
+function t3sim(){const n=+$('t3nn').value,dl=+$('t3dd').value,err=$('t3err').value,g=makeGen(S3),x=[],y=[];
+  for(let i=0;i<n;i++){const b=80+8*g.z(),e=5*(err==='t2'?g.z()/Math.sqrt(-Math.log(1-g.u())):g.z());x.push(+b.toFixed(2));y.push(+(b+dl+e).toFixed(2));}
+  $('t3x').value=x.join(', ');$('t3y').value=y.join(', ');T3emp=null;$('t3rstats').innerHTML='';t3draw();}
+function t3load(){T3emp=null;$('t3rstats').innerHTML='';if($('t3set').value==='sim'){t3sim();return;}const p=PRE3[$('t3set').value];$('t3x').value=p.x.join(', ');$('t3y').value=p.y.join(', ');t3draw();}
+function t3draw(){
+  const bx=parseNums($('t3x').value),by=parseNums($('t3y').value),n0=Math.min(bx.length,by.length),alt=$('t3alt').value;
+  $('t3oV').textContent=$('t3o').value;$('t3nnV').textContent=$('t3nn').value;$('t3ddV').textContent=(+$('t3dd').value).toFixed(1);
+  if(n0<2){$('t3stats').innerHTML='<p class="note">Please enter at least 2 pairs.</p>';return;}
+  const bef=bx.slice(0,n0),aft=by.slice(0,n0);let d=aft.map((v,i)=>v-bef[i]),modNote='';
+  if($('t3out').checked){let k=0;d.forEach((v,i)=>{if(Math.abs(v)>Math.abs(d[k]))k=i;});const nv=(d[k]<0?-1:1)*(+$('t3o').value);aft[k]=bef[k]+nv;d[k]=nv;modNote=` (pair ${k+1} modified)`;}
+  const s=signedRank(d,alt),tp=tOne(d,0,alt);
+  if(!s){$('t3stats').innerHTML='<p class="note">All differences are zero.</p>';return;}
+  LAST3={s,alt};
+  {const {ctx,w,h}=setup($('t3s'));const [lo,hi]=rng(bef.concat(aft)),pd=(hi-lo)*.06;const f=frame(w,h,{l:46,r:20,t:10,b:30},-.3,1.3,lo-pd,hi+pd);
+   for(let i=0;i<n0;i++){const col=d[i]>0?COL.blue:d[i]<0?COL.red:COL.mute;ctx.strokeStyle=col;ctx.globalAlpha=.7;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(f.sx(0),f.sy(bef[i]));ctx.lineTo(f.sx(1),f.sy(aft[i]));ctx.stroke();ctx.globalAlpha=1;dot(ctx,f.sx(0),f.sy(bef[i]),3.5,col);dot(ctx,f.sx(1),f.sy(aft[i]),3.5,col);}
+   txt(ctx,'before',f.sx(0),f.B+8,COL.ink,'center','top');txt(ctx,'after',f.sx(1),f.B+8,COL.ink,'center','top');axisY(ctx,f,niceTicks(lo-pd,hi+pd,6),'');}
+  {const {ctx,w,h}=setup($('t3d'));const ord=s.d.map((v,i)=>i).sort((i,j)=>s.ab[i]-s.ab[j]),n=s.n;let dm=0;for(const v of s.ab)dm=Math.max(dm,v);dm*=1.12;
+   const f=frame(w,h,{l:46,r:14,t:10,b:34},.3,n+.7,-dm,dm);const bw=Math.max(2,Math.abs(f.sx(1)-f.sx(0))*.7);
+   ord.forEach((i,k)=>{const v=s.d[i];ctx.fillStyle=v>0?COL.blue:COL.red;const x=f.sx(k+1);ctx.fillRect(x-bw/2,Math.min(f.sy(v),f.sy(0)),bw,Math.abs(f.sy(v)-f.sy(0)));
+     if(n<=24)txt(ctx,'R='+s.ranks[i],x,v>0?f.sy(v)-3:f.sy(v)+12,COL.mute,'center','alphabetic');});
+   hline(ctx,f,0,COL.ink,[],1);axisX(ctx,f,n<=20?Array.from({length:n},(_,i)=>i+1):niceTicks(1,n,10),'rank of |D|');axisY(ctx,f,niceTicks(-dm,dm,6),'D = after − before');}
+  {const D=wDist(Math.min(s.n,200)),T=D.T,xs=[],ys=[],cs=[];const lowT=Math.min(s.Wp,s.Wm),upT=Math.max(s.Wp,s.Wm);
+   const inTail=u=>alt==='greater'?u>=s.Wp:alt==='less'?u<=s.Wp:(u<=lowT||u>=upT);
+   {const E=T3emp&&T3emp.T===T?T3emp:null;let pm=0,emax=0;for(let u=0;u<=T;u++){xs.push(u);ys.push(D.pr[u]);pm=Math.max(pm,D.pr[u]);cs.push(inTail(u)?COL.blue:'#cbd5e1');if(E)emax=Math.max(emax,E.counts[u]/E.M);}
+     const B=barChart($('t3n'),xs,ys,cs,{x0:-.5,x1:T+.5,xlab:'W⁺ (sum of ranks of positive differences)',ylab:'probability',nt:10,ymax:Math.max(pm,emax)*1.15});
+     if(E){for(let u=0;u<=T;u++)if(E.counts[u]>0)dot(B.ctx,B.f.sx(u),B.f.sy(E.counts[u]/E.M),T>200?2.6:4.5,E.color,.95);haloText(B.ctx,'● '+E.label,B.f.R-4,B.f.T+2,E.color,'right','top');}
+     vline(B.ctx,B.f,s.Wp,COL.purple,[],2.5);haloText(B.ctx,'observed W⁺ = '+s.Wp,B.f.sx(s.Wp)+(s.Wp<T/2?6:-6),B.f.T+10,COL.purple,s.Wp<T/2?'left':'right','top');}}
+  $('t3stats').innerHTML=table([
+    ['pairs used (D ≠ 0)',s.n+(s.zeros?` (${s.zeros} zero dropped)`:'')+modNote],
+    ['W⁺ (positive differences)',s.Wp],['W⁻ (negative differences)',s.Wm],['W = min(W⁺, W⁻)',s.W],['expected W⁺ under H₀',s.n*(s.n+1)/4],
+    hl(['Wilcoxon signed-rank p ('+s.method+')',p4(s.p)]),
+    ['paired t-test p-value',p4(tp.p)],['mean difference',tp.m.toFixed(2)],
+    ['signed-rank at α = 0.05',verdict(s.p,.05)],['smallest possible two-sided p for this n',p4(Math.min(1,2/Math.pow(2,s.n)))]]);
+}
+['t3x','t3y','t3o'].forEach(id=>$(id).addEventListener('input',()=>{T3emp=null;$('t3rstats').innerHTML='';t3draw();}));
+$('t3out').addEventListener('change',()=>{T3emp=null;$('t3rstats').innerHTML='';t3draw();});$('t3alt').addEventListener('change',t3draw);
+['t3nn','t3dd'].forEach(id=>$(id).addEventListener('input',()=>{$('t3set').value='sim';t3sim();}));
+$('t3err').addEventListener('change',()=>{$('t3set').value='sim';t3sim();});
+$('t3new').onclick=()=>{S3=newSeed();$('t3set').value='sim';t3sim();};
+$('t3flip').onclick=()=>{if(!LAST3)return;const {s,alt}=LAST3,n=s.n,T=n*(n+1)/2,M=1000,g=makeGen(newSeed()),counts=new Float64Array(T+1);let hit=0;
+  const lo=Math.min(s.Wp,s.Wm),up=Math.max(s.Wp,s.Wm);
+  for(let m=0;m<M;m++){let W=0;for(let i=0;i<n;i++)if(g.u()<.5)W+=s.ranks[i];counts[Math.max(0,Math.min(T,Math.round(W)))]++;
+    if(alt==='greater'?W>=s.Wp:alt==='less'?W<=s.Wp:(W<=lo||W>=up))hit++;}
+  T3emp={counts,M,T,color:COL.amber,label:'W⁺ for 1000 random sign patterns of the same ranks'};t3draw();
+  $('t3rstats').innerHTML=`<p><b>Sign-flip test:</b> in <b>${(100*hit/M).toFixed(1)}%</b> of 1000 random sign patterns W⁺ was at least as extreme as the observed W⁺ = ${s.Wp} (permutation p ≈ ${(hit/M).toFixed(3)}; exact p = ${p4(s.p)}).</p>`;};
+$('t3rep').onclick=()=>{const n=+$('t3nn').value,dl=+$('t3dd').value,err=$('t3err').value,alt=$('t3alt').value,M=1000,g=makeGen(newSeed()),T=n*(n+1)/2,counts=new Float64Array(T+1);let rw=0,rt=0,ok=0;
+  for(let m=0;m<M;m++){const d=[];for(let i=0;i<n;i++){const e=5*(err==='t2'?g.z()/Math.sqrt(-Math.log(1-g.u())):g.z());d.push(dl+e);}
+    const r=signedRank(d,alt);if(!r)continue;if(r.p<.05)rw++;if(tOne(d,0,alt).p<.05)rt++;if(r.n===n){counts[Math.max(0,Math.min(T,Math.round(r.Wp)))]++;ok++;}}
+  $('t3set').value='sim';t3sim();T3emp={counts,M:Math.max(1,ok),T,color:COL.green,label:'W⁺ in 1000 simulated experiments (current settings)'};t3draw();
+  $('t3rstats').innerHTML=`<p><b>1000 experiments</b> (n = ${n}, Δ = ${dl.toFixed(1)}, ${err==='t2'?'heavy-tailed':'normal'} noise, α = 0.05): signed-rank significant in <b>${(rw/10).toFixed(1)}%</b>, paired t-test in <b>${(rt/10).toFixed(1)}%</b> ${dl===0?'→ type I error (H₀ true)':'→ power (H₀ false)'}.</p>`;};
+$('t3set').addEventListener('change',t3load);
+
+/* =============================================================
+   TAB 4: Fisher exact test
+   ============================================================= */
+const PRE4={toy:[4,1,2,3],mobi:[8,19,16,16],extreme:[5,0,1,4]};
+function t4load(){const p=PRE4[$('t4set').value];['a','b','c','d'].forEach((k,i)=>$('t4'+k).value=p[i]);$('t4f').value=1;t4draw();}
+function t4draw(){
+  const f=+$('t4f').value;$('t4fV').textContent='×'+f;
+  const [a,b,c,d]=['a','b','c','d'].map(k=>Math.max(0,Math.round(+$('t4'+k).value||0))*f),alt=$('t4alt').value,al=+$('t4al').value,N=a+b+c+d;
+  if(N<2||a+b===0||c+d===0||a+c===0||b+d===0){$('t4stats').innerHTML='<p class="note">All row and column totals must be &gt; 0.</p>';$('t4list').innerHTML='';return;}
+  const F=fisher(a,b,c,d,alt),H=F.H,pa=H.ps[F.i]*(1+1e-7);
+  const counted=k=>{const j=k-H.kmin;return alt==='greater'?k>=a:alt==='less'?k<=a:H.ps[j]<=pa;};
+  const cs=H.ks.map(k=>counted(k)?COL.blue:'#cbd5e1');
+  const B=barChart($('t4c0'),H.ks,H.ps,cs,{xlab:'k = number of men with iPhone (top-left cell)',ylab:'P(k)',x0:H.kmin-.7,x1:H.kmax+.7});
+  const x=B.f.sx(a);B.ctx.strokeStyle=COL.purple;B.ctx.lineWidth=3;B.ctx.strokeRect(x-B.bw/2-1,B.f.sy(H.ps[F.i])-1,B.bw+2,B.f.sy(0)-B.f.sy(H.ps[F.i])+2);
+  haloText(B.ctx,'observed',x,B.f.sy(H.ps[F.i])-(H.ks.length<=14?22:6),COL.purple,'center','bottom');
+  if(H.ks.length<=14)H.ks.forEach((k,j)=>haloText(B.ctx,H.ps[j]<.001?H.ps[j].toExponential(1):H.ps[j].toFixed(3),B.f.sx(k),B.f.sy(H.ps[j])-6,COL.mute,'center','bottom'));
+  const r1=a+b,c1=a+c,OR=(a*d)/(b*c);
+  const pT=fisher(a,b,c,d,'two.sided').p,pG=fisher(a,b,c,d,'greater').p,pL=fisher(a,b,c,d,'less').p;
+  const cy=chisq([[a,b],[c,d]],true),cn=chisq([[a,b],[c,d]],false);
+  const minE=Math.min(...cy.E.flat());
+  $('t4stats').innerHTML=table([
+    ['N',N],['proportion iPhone: men / women',(a/(a+b)).toFixed(3)+' / '+(c/(c+d)).toFixed(3)],['sample odds ratio OR = (a·d)/(b·c)',isFinite(OR)?OR.toFixed(3):(a*d>0?'∞':'undefined')],
+    hl(['Fisher p-value ('+alt+')',p4(F.p)]),['Fisher: two-sided / greater / less',p4(pT)+' / '+p4(pG)+' / '+p4(pL)],
+    ['χ² test p (with / without correction)',p4(cy.p)+' / '+p4(cn.p)],['smallest expected count',minE.toFixed(2)+(minE<5?' <span class="bad">&lt; 5: χ² unreliable</span>':'')],
+    ['Fisher at α = '+al,verdict(F.p,al)]])+'<p class="note">R\'s <code>fisher.test</code> reports the conditional maximum-likelihood odds ratio, which differs slightly from the sample OR.</p>';
+  if(H.ks.length<=14){let rowsH='<table><tr><th>k</th><th>table (men: iPhone, other ; women: iPhone, other)</th><th>OR</th><th>P(table)</th><th>counted in p?</th></tr>';
+    H.ks.forEach((k,j)=>{const t=[k,r1-k,c1-k,N-r1-c1+k],or=(t[0]*t[3])/(t[1]*t[2]);rowsH+=`<tr${k===a?' class="hl"':''}><td>${k}</td><td>${t[0]}, ${t[1]} ; ${t[2]}, ${t[3]}</td><td>${isFinite(or)?or.toFixed(3):(t[0]*t[3]>0?'∞':'0')}</td><td>${H.ps[j].toFixed(4)}</td><td>${counted(k)?'<b style="color:#2563eb">yes</b>':'no'}</td></tr>`;});
+    $('t4list').innerHTML=rowsH+'</table>';}
+  else $('t4list').innerHTML='<p class="note">'+H.ks.length+' possible tables – too many to list. Reduce the counts to see them one by one.</p>';
+}
+['t4a','t4b','t4c','t4d'].forEach(id=>$(id).addEventListener('input',t4draw));
+$('t4f').addEventListener('input',t4draw);['t4alt','t4al'].forEach(id=>$(id).addEventListener('change',t4draw));$('t4set').addEventListener('change',t4load);
+
+/* =============================================================
+   TAB 5: chi-square test
+   ============================================================= */
+const PRE5={
+  iphone:{rn:['Men','Women'],cn:['iPhone','other'],T:[[14,30],[5,20]]},
+  drug:{rn:['Drug A','Drug B'],cn:['weak','medium','strong'],T:[[25,11,13],[9,14,11]]},
+  small:{rn:['Group 1','Group 2'],cn:['yes','no'],T:[[6,2],[2,5]]}};
+let CUR5=PRE5.iphone;
+function t5load(){CUR5=PRE5[$('t5set').value];$('t5f').value=1;
+  let h='<tr><th></th>'+CUR5.cn.map(c=>`<th>${c}</th>`).join('')+'</tr>';
+  CUR5.T.forEach((r,i)=>{h+=`<tr><th>${CUR5.rn[i]}</th>`+r.map((v,j)=>`<td><input type="number" min="0" max="999" step="1" value="${v}" data-i="${i}" data-j="${j}"></td>`).join('')+'</tr>';});
+  $('t5tab').innerHTML=h;$('t5tab').querySelectorAll('input').forEach(el=>el.addEventListener('input',t5draw));t5draw();}
+function t5draw(){
+  const f=+$('t5f').value;$('t5fV').textContent='×'+f;
+  const R=CUR5.rn.length,C=CUR5.cn.length,T=Array.from({length:R},()=>new Array(C).fill(0));
+  $('t5tab').querySelectorAll('input').forEach(el=>{T[+el.dataset.i][+el.dataset.j]=Math.max(0,Math.round(+el.value||0))*f;});
+  const al=+$('t5a').value,yates=$('t5y').checked,r=chisq(T,yates);
+  if(r.degenerate){$('t5stats').innerHTML='<p class="note">All row and column totals must be &gt; 0.</p>';return;}
+  const cells=[];for(let i=0;i<R;i++)for(let j=0;j<C;j++)cells.push({lab:CUR5.rn[i]+' · '+CUR5.cn[j],O:T[i][j],E:r.E[i][j]});
+  {const {ctx,w,h}=setup($('t5b'));let ym=0;cells.forEach(c=>{ym=Math.max(ym,c.O,c.E);});ym*=1.15;
+   const f2=frame(w,h,{l:46,r:14,t:16,b:40},-.6,cells.length-.4,0,ym);
+   cells.forEach((c,k)=>{const xa=f2.sx(k-.38),xm=f2.sx(k),xb=f2.sx(k+.38);ctx.fillStyle=COL.blue;ctx.fillRect(xa,f2.sy(c.O),xm-xa-1,f2.sy(0)-f2.sy(c.O));ctx.fillStyle='#94a3b8';ctx.fillRect(xm+1,f2.sy(c.E),xb-xm-1,f2.sy(0)-f2.sy(c.E));
+     haloText(ctx,String(c.O),(xa+xm)/2,f2.sy(c.O)-3,COL.blue,'center','bottom');haloText(ctx,c.E.toFixed(1),(xm+xb)/2,f2.sy(c.E)-3,COL.mute,'center','bottom');
+     txt(ctx,c.lab,xm,f2.B+8,COL.ink,'center','top');});
+   haloText(ctx,'■ observed',f2.R-130,f2.T+8,COL.blue,'right','top');haloText(ctx,'■ expected under H₀',f2.R,f2.T+8,'#64748b','right','top');
+   axisY(ctx,f2,niceTicks(0,ym,5),'count');ctx.strokeStyle=COL.mute;ctx.beginPath();ctx.moveTo(f2.L,f2.B);ctx.lineTo(f2.R,f2.B);ctx.stroke();}
+  {const {ctx,w,h}=setup($('t5c')),k=r.df,crit=chi2Inv(al,k);const xmax=Math.max(r.x*1.25,crit*1.6,6);
+   let ym=0;for(let i=1;i<=200;i++){const xx=xmax*i/200;if(xx>(k<=2?0.3:0))ym=Math.max(ym,chi2Pdf(xx,k));}ym=(k===1?1.0:k===2?.55:ym)*1.12;
+   const f2=frame(w,h,{l:58,r:14,t:16,b:44},0,xmax,0,ym),pdf=x=>Math.min(ym*1.2,chi2Pdf(Math.max(x,.001),k));
+   clipTo(ctx,f2);shade(ctx,f2,pdf,Math.max(crit,0.001),xmax,'rgba(220,38,38,.18)');shade(ctx,f2,pdf,Math.max(r.x,0.001),xmax,'rgba(37,99,235,.45)');curve(ctx,f2,pdf,0.001,xmax,COL.ink,2);ctx.restore();
+   vline(ctx,f2,crit,COL.red,[5,4],1.5);haloText(ctx,'critical value '+crit.toFixed(2),f2.sx(crit)+4,f2.T+22,COL.red,'left','top');
+   vline(ctx,f2,r.x,COL.purple,[],2.5);haloText(ctx,'observed χ² = '+r.x.toFixed(2),f2.sx(r.x)+(r.x<xmax*.6?6:-6),f2.T+8,COL.purple,r.x<xmax*.6?'left':'right','top');
+   axisX(ctx,f2,niceTicks(0,xmax,8),'χ² (df = '+k+')');axisY(ctx,f2,niceTicks(0,ym,4),'density');}
+  const minE=Math.min(...r.E.flat()),frac5=r.E.flat().filter(v=>v>=5).length/(R*C);
+  $('t5stats').innerHTML=table([
+    ['N',r.N],['df = (R−1)(C−1)',r.df],hl(['χ² statistic'+(yates&&R===2&&C===2?' (Yates)':''),r.x.toFixed(4)]),hl(['p-value (upper tail)',p4(r.p)]),
+    ['critical value at α = '+al,chi2Inv(al,r.df).toFixed(3)],['smallest expected count',minE.toFixed(2)],
+    ['validity',minE<1||frac5<.8?'<span class="bad">expected counts too small (need ≥ 5 in 80% of cells, all ≥ 1) → use Fisher</span>':'<span class="ok">OK (expected counts large enough)</span>'],
+    ['at α = '+al,verdict(r.p,al)]]);
+  const tb=(title,M,fm)=>`<table style="margin-top:8px"><tr><th colspan="${C+1}">${title}</th></tr><tr><td></td>${CUR5.cn.map(c=>`<td><b>${c}</b></td>`).join('')}</tr>${M.map((row,i)=>`<tr><td><b>${CUR5.rn[i]}</b></td>${row.map(v=>`<td>${fm(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('t5tabs').innerHTML=tb('Observed O',T,v=>v)+tb('Expected E = row total × column total / N',r.E,v=>v.toFixed(2))+tb('Contribution (|O−E|'+(yates&&R===2&&C===2?'−0.5':'')+')² / E',r.contrib,v=>v.toFixed(3));
+}
+['t5f'].forEach(id=>$(id).addEventListener('input',t5draw));['t5y','t5a'].forEach(id=>$(id).addEventListener('change',t5draw));$('t5set').addEventListener('change',t5load);
+
+/* =============================================================
+   TAB 6: Fisher vs chi-square (simulation)
+   ============================================================= */
+let S6=newSeed();
+function updT6labels(){$('t6nV').textContent=$('t6n').value;$('t6p1V').textContent=(+$('t6p1').value).toFixed(2);$('t6p2V').textContent=(+$('t6p2').value).toFixed(2);$('t6MV').textContent=$('t6M').value;}
+function t6draw(){
+  updT6labels();
+  const n=+$('t6n').value,p1=+$('t6p1').value,p2=+$('t6p2').value,M=+$('t6M').value,a=+$('t6a').value,g=makeGen(S6),cache=new Map(),PF=[],PY=[],PN=[];
+  for(let e=0;e<M;e++){let x=0,y=0;for(let i=0;i<n;i++){if(g.u()<p1)x++;if(g.u()<p2)y++;}
+    const key=x*(n+1)+y;let v=cache.get(key);if(!v){v=[fisher(x,n-x,y,n-y,'two.sided').p,chisq([[x,n-x],[y,n-y]],true).p,chisq([[x,n-x],[y,n-y]],false).p];cache.set(key,v);}
+    PF.push(v[0]);PY.push(v[1]);PN.push(v[2]);}
+  const rate=ps=>ps.filter(p=>p<a).length/M,rF=rate(PF),rY=rate(PY),rN=rate(PN);
+  rateBars($('t6b'),['Fisher exact','χ² (Yates, R default)','χ² (no correction)'],[rF,rY,rN],a,[COL.green,COL.purple,COL.amber]);
+  {const {ctx,w,h}=setup($('t6e')),xm=Math.max(.1,Math.min(.2,a*3));const f=frame(w,h,{l:58,r:14,t:14,b:44},0,xm,0,xm);
+   const ecdf=ps=>{const s=[...ps].sort((u,v)=>u-v);return x=>{let lo=0,hi=s.length;while(lo<hi){const m=(lo+hi)>>1;if(s[m]<=x)lo=m+1;else hi=m;}return lo/s.length;};};
+   ctx.save();ctx.beginPath();ctx.rect(f.L,f.T,f.R-f.L,f.B-f.T);ctx.clip();
+   ctx.strokeStyle=COL.mute;ctx.setLineDash([5,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(f.sx(0),f.sy(0));ctx.lineTo(f.sx(xm),f.sy(xm));ctx.stroke();ctx.setLineDash([]);
+   [[PF,COL.green],[PY,COL.purple],[PN,COL.amber]].forEach(([ps,col])=>{const E=ecdf(ps);ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.beginPath();for(let i=0;i<=300;i++){const x=xm*i/300,y=E(x);i?ctx.lineTo(f.sx(x),f.sy(y)):ctx.moveTo(f.sx(x),f.sy(y));}ctx.stroke();});
+   ctx.restore();vline(ctx,f,a,COL.red,[4,3],1.2);
+   haloText(ctx,'diagonal = ideal test under H₀',f.sx(xm*.55),f.sy(xm*.55)+14,COL.mute,'left','top');
+   haloText(ctx,'■ Fisher',f.L+8,f.T+6,COL.green,'left','top');haloText(ctx,'■ χ² Yates',f.L+8,f.T+22,COL.purple,'left','top');haloText(ctx,'■ χ² no corr.',f.L+8,f.T+38,COL.amber,'left','top');
+   axisX(ctx,f,niceTicks(0,xm,6),'p-value threshold x');axisY(ctx,f,niceTicks(0,xm,6),'P(p ≤ x)');}
+  const h0=Math.abs(p1-p2)<1e-9,minE=Math.min(n*(p1+p2)/2,n*(2-p1-p2)/2);
+  $('t6stats').innerHTML=table([
+    Object.assign(['<b>'+(h0?'H₀ true (p₁ = p₂) → type I error':'H₀ false → power')+'</b>'],{th:true}),
+    hl(['Fisher exact: p < α',pct(rF)]),hl(['χ² with Yates: p < α',pct(rY)]),hl(['χ² without correction: p < α',pct(rN)]),
+    ['nominal α',pct(a)],['smallest expected count (typical)',minE.toFixed(1)+(minE<5?' <span class="bad">&lt; 5</span>':'')],
+    ['Monte-Carlo error (±1 SE)','≈ '+(100*Math.sqrt(a*(1-a)/M)).toFixed(1)+'%']]);
+}
+['t6n','t6p1','t6p2','t6M'].forEach(id=>$(id).addEventListener('input',t6draw));$('t6a').addEventListener('change',t6draw);$('t6new').onclick=()=>{S6=newSeed();t6draw();};
+
+/* =============================================================
+   tabs
+   ============================================================= */
+let INIT={};
+function showTab(id){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
+  redraw(id);
+}
+function redraw(id){
+  if(id==='t1'){if(!INIT.t1){INIT.t1=1;t1load();}else t1draw();}
+  if(id==='t2')t2draw();
+  if(id==='t3'){if(!INIT.t3){INIT.t3=1;t3load();}else t3draw();}
+  if(id==='t4'){if(!INIT.t4){INIT.t4=1;t4load();}else t4draw();}
+  if(id==='t5'){if(!INIT.t5){INIT.t5=1;t5load();}else t5draw();}
+  if(id==='t6')t6draw();
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+window.addEventListener('resize',()=>{const a=document.querySelector('.panel.active');if(a)redraw(a.id);});
+showTab('t1');
+
+</script>
+</body>
+</html>

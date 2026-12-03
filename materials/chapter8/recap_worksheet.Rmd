@@ -1,0 +1,424 @@
+---
+title: "Mini-Project: Morphometrics & Developmental Gene Expression"
+author: "Carl Herrmann, Maïwen Caudron-Herger"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    theme: cosmo
+editor_options:
+  markdown:
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5)
+```
+
+```{r libraries}
+# Install any missing packages by running these lines once in the Console:
+# install.packages(c("dplyr", "ggplot2", "tidyr", "palmerpenguins", "pheatmap"))
+
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(palmerpenguins)   # provides the 'penguins' dataset
+```
+
+------------------------------------------------------------------------
+
+# Overview
+
+This mini-project has two independent parts that draw on everything you have practised so far:
+
+| Part       | Dataset                              | Recommended time |
+|------------|--------------------------------------|------------------|
+| **Part A** | Palmer Penguins (morphometrics)      | \~15 minutes     |
+| **Part B** | *Drosophila* EvoDevo gene expression | \~45 minutes     |
+
+Work through Part A first to warm up, then tackle Part B.
+
+------------------------------------------------------------------------
+
+# Part A – Palmer Penguins (15 min)
+
+## Background
+
+The `penguins` dataset (from the `palmerpenguins` R package) contains body measurements for **344 penguins** belonging to three species (*Adélie*, *Chinstrap*, and *Gentoo*) collected on three islands in the Palmer Archipelago, Antarctica.
+
+Variables:
+
+- `species` — penguin species
+- `island` — island of collection
+- `bill_length_mm` / `bill_depth_mm` — bill dimensions (mm)
+- `flipper_length_mm` — flipper length (mm)
+- `body_mass_g` — body mass (g)
+- `sex` — male / female
+
+```{r load-penguins}
+head(penguins)
+summary(penguins)
+```
+
+## A1 – Data exploration & cleanup
+
+**A1.1** How many penguins are there per species?
+Use `table()` or `group_by()` + `summarise()` with `n()`.
+
+```{r A1.1}
+# Your code here
+
+```
+
+**A1.2** Remove rows with missing values using `drop_na()`.
+Store the clean dataset in a variable called `pen`.
+How many rows were removed?
+
+```{r A1.2}
+# Your code here
+
+```
+
+**A1.3** Calculate the mean and standard deviation of `flipper_length_mm` for each species.
+Use `group_by()` and `summarise()`.
+
+```{r A1.3}
+# Your code here
+
+```
+
+## A2 – Visualisation
+
+**A2.1** Create a scatter plot of `bill_length_mm` (x-axis) vs. `flipper_length_mm` (y-axis), colouring the points by `species`.
+Add informative axis labels and a title.
+
+```{r A2.1}
+# Your code here
+
+```
+
+**A2.2** Create side-by-side boxplots comparing `body_mass_g` across species.
+Do you observe differences between species?
+
+```{r A2.2}
+# Your code here
+
+```
+
+## A3 – Correlation
+
+**A3.1** Calculate the **Pearson correlation** between `bill_length_mm` and `flipper_length_mm` across all penguins in `pen`.
+Is there a positive or negative relationship?
+Does the scatter plot from A2.1 agree with this number?
+
+```{r A3.1}
+# Your code here
+
+```
+
+**A3.2** Compute the **full correlation matrix** for all four numeric body measurements (`bill_length_mm`, `bill_depth_mm`, `flipper_length_mm`, `body_mass_g`) using `cor()`.
+Store the result in `pen_cor` and print it.
+Which pair of variables has the highest positive correlation?
+Which pair has the most negative correlation?
+
+```{r A3.2}
+# Hint: select the four numeric columns first with select(), then apply cor()
+# Your code here
+
+```
+
+**A3.3** Compute the Pearson correlation between `bill_length_mm` and `flipper_length_mm` **separately for each species** using `group_by()` + `summarise()` with `cor()`.
+Do the within-species correlations differ from the overall correlation in A3.1?
+
+```{r A3.3}
+# Your code here
+
+```
+
+## A4 – Statistical test
+
+**A4.1** We want to test whether *Adélie* and *Chinstrap* penguins differ significantly in `bill_length_mm`.
+
+- Formulate H0 and H1.
+- Extract the bill lengths for each species using `filter()`.
+- Perform an appropriate t-test (think: one- or two-sided?).
+- Interpret the result at α = 0.05.
+
+```{r A4.1}
+# Your code here
+
+```
+
+> **Interpretation**: Write your answer here.
+
+------------------------------------------------------------------------
+
+# Part B – *Drosophila* Developmental Gene Expression (45 min)
+
+## Background
+
+The EvoDevo field studies how gene expression changes drive the evolution of body plans.
+One landmark resource is the modENCODE project, which systematically profiled gene expression across the full life cycle of *Drosophila melanogaster* (the fruit fly).
+
+We will work with a **curated subset** of this data: the **mean log2-expression of 1 000 genes** across **12 developmental stages**, from embryo to adult.
+
+| Stage ID | Description      |
+|----------|------------------|
+| E0.2     | Embryo 0–2 h     |
+| E2.4     | Embryo 2–4 h     |
+| E4.6     | Embryo 4–6 h     |
+| E6.8     | Embryo 6–8 h     |
+| E8.10    | Embryo 8–10 h    |
+| E10.12   | Embryo 10–12 h   |
+| L1       | 1st instar larva |
+| L2       | 2nd instar larva |
+| L3       | 3rd instar larva |
+| Pupa     | Pupal stage      |
+| AdF      | Adult female     |
+| AdM      | Adult male       |
+
+Each row is a gene, each column is a developmental stage.
+Expression values are **mean log2(RPKM + 1)** (a standard RNA-seq unit; higher = more expressed).
+
+```{r build-evodevo}
+# This chunk builds a realistic synthetic dataset with the same structure
+# as the real modENCODE data. It is seeded so every student gets identical numbers.
+set.seed(42)
+
+stages <- c("E0.2","E2.4","E4.6","E6.8","E8.10","E10.12",
+            "L1","L2","L3","Pupa","AdF","AdM")
+n_genes <- 1000
+
+# Three broad expression programmes (embryonic, larval, adult)
+programme <- sample(c("embryonic","larval","adult"), n_genes,
+                    replace = TRUE, prob = c(0.4, 0.35, 0.25))
+
+make_profile <- function(prog) {
+  base <- rnorm(12, mean = 5, sd = 0.5)
+  if (prog == "embryonic") base[1:6]   <- base[1:6]   + rnorm(6, 3, 0.8)
+  if (prog == "larval")    base[7:9]   <- base[7:9]   + rnorm(3, 4, 0.8)
+  if (prog == "adult")     base[10:12] <- base[10:12] + rnorm(3, 4, 0.8)
+  pmax(base + rnorm(12, 0, 0.3), 0)
+}
+
+expr_mat <- t(sapply(programme, make_profile))
+rownames(expr_mat) <- paste0("Gene", seq_len(n_genes))
+colnames(expr_mat) <- stages
+
+evodevo <- as.data.frame(expr_mat)
+
+# Annotation: which programme each gene belongs to
+gene_anno <- data.frame(gene      = rownames(evodevo),
+                         programme = programme,
+                         stringsAsFactors = FALSE)
+```
+
+------------------------------------------------------------------------
+
+## B1 – Exploring the dataset (5 min)
+
+**B1.1** What are the dimensions of `evodevo`?
+What do rows and columns represent?
+
+```{r B1.1}
+# Your code here
+
+```
+
+**B1.2** Use `apply()` to compute the **mean expression** of each gene across all stages (MARGIN = 1).
+Store the result in `gene_means`.
+Plot a histogram of `gene_means`.
+What does the distribution tell you?
+
+```{r B1.2}
+# Your code here
+
+```
+
+## B2 – Variance filtering: selecting informative genes (5 min)
+
+Not all genes are useful for downstream analysis.
+Genes with **low variance** across developmental stages have roughly constant expression — they cannot help us distinguish stages from each other.
+We therefore filter to the most variable genes before computing correlations or running PCA.
+
+**B2.1** Use `apply()` with MARGIN = 1 to compute the **variance** of each gene across all stages.
+Store the result in `gene_vars`.
+Plot a histogram of `gene_vars`.
+
+```{r B2.1}
+# Your code here
+
+```
+
+**B2.2** Identify the top 25 % most variable genes (variance ≥ 75th percentile of `gene_vars`).
+Store their row indices in `i_topvar` and create a filtered data frame `evodevo_top`.
+How many genes remain?
+
+*Hint: use `quantile()` to get the 75th percentile, then `which()` to find genes above it.*
+
+```{r B2.2}
+# Your code here
+
+```
+
+> **Why does filtering matter?** Genes with near-zero variance add noise to distance and correlation calculations without contributing any signal about developmental dynamics.
+> Try skipping this step later and see whether the PCA and heatmap look different!
+
+**B2.3** Compute the **mean expression per stage** across the top-variable genes using `apply()` with MARGIN = 2 (columns = stages).
+Store the result as `stage_means` and print it.
+Which stage has the highest mean expression?
+
+```{r B2.3}
+# Your code here
+
+```
+
+------------------------------------------------------------------------
+
+## B3 – Visualising expression dynamics (10 min)
+
+**B3.1** Convert `stage_means` into a data frame with columns `stage` and `mean_expr`.
+Plot the mean expression across developmental stages as a **line plot** (`geom_line()` + `geom_point()`).
+Order the stages correctly on the x-axis using `factor(stage, levels = stages)`.
+
+```{r B3.1}
+# Your code here
+
+```
+
+**B3.2** Pick the **most variable gene** and plot its expression profile across all 12 stages as a line plot.
+
+*Hint: use `which.max(gene_vars)` to find its index.*
+
+```{r B3.2}
+# Your code here
+
+```
+
+**B3.3** Using `pivot_longer()` from `tidyr`, reshape `evodevo_top` into a "long" data frame with columns `gene`, `stage`, and `expression`.
+Then use `geom_boxplot()` to show the distribution of expression values at each stage.
+
+```{r B3.3}
+# Hint:
+# evodevo_long <- evodevo_top |>
+#   tibble::rownames_to_column("gene") |>
+#   pivot_longer(cols = -gene, names_to = "stage", values_to = "expression")
+
+# Your code here
+
+```
+
+------------------------------------------------------------------------
+
+## B4 – Correlation between developmental stages (10 min)
+
+**B4.1** Compute the **Pearson correlation matrix** between all 12 developmental stages.
+Since columns are stages and rows are genes, `cor(evodevo_top)` already gives you a 12 × 12 stage–stage correlation matrix.
+Store the result in `stage_cor` and print it.
+
+```{r B4.1}
+# Your code here
+
+```
+
+**B4.2** Which two stages are **most correlated** with each other (excluding a stage correlated with itself)?
+Which two are **least correlated**?
+
+*Hint: set the diagonal to `NA` with `diag(stage_cor) <- NA`, then use `which(stage_cor == max(stage_cor, na.rm = TRUE), arr.ind = TRUE)` to find the positions.*
+
+```{r B4.2}
+# Your code here
+
+```
+
+**B4.3** Visualise the stage–stage correlation matrix as a heatmap.
+
+```{r B4.3}
+library(pheatmap)
+# Your code here
+
+```
+
+> **Interpretation**: Do embryonic stages correlate more strongly with each other than with adult stages?
+> Write your answer here.
+
+------------------------------------------------------------------------
+
+## B5 – PCA on developmental stages (10 min)
+
+We now run PCA to explore whether developmental stages cluster by life-cycle phase.
+
+> **Important:** `prcomp()` expects **samples in rows**.
+> Here genes are rows and stages are columns, so we must **transpose**: `t(evodevo_top)`.
+
+**B5.1** Run PCA on the transposed top-variable expression matrix with `center = TRUE` and `scale. = TRUE`.
+
+```{r B5.1}
+# Your code here
+
+```
+
+**B5.2** Create a **scree plot** showing the percentage of variance explained by the first 10 PCs.
+
+```{r B5.2}
+# Your code here
+
+```
+
+**B5.3** Plot the developmental stages in the space of **PC1 vs PC2**, coloured by broad life-cycle phase:
+
+- **Embryo**: E0.2–E10.12
+- **Larva**: L1, L2, L3
+- **Pupa**: Pupa
+- **Adult**: AdF, AdM
+
+*Hint: build a small annotation data frame with columns `stage` and `phase`, then merge it with the PCA scores using `left_join()`.*
+
+```{r B5.3}
+# Your code here
+
+```
+
+> **Interpretation**: Do the stages cluster by developmental phase along PC1 or PC2?
+> Write your answer here.
+
+------------------------------------------------------------------------
+
+## B6 – Statistical comparison between life-cycle phases *(expert, 5 min)*
+
+**B6.1** For each gene in `evodevo_top`, compute its mean expression across the **embryonic** stages (E0.2–E10.12) and across the **adult** stages (AdF, AdM).
+Store these in vectors `mean_embryo` and `mean_adult`.
+
+```{r B6.1}
+# Your code here
+
+```
+
+**B6.2** Perform a **paired t-test** comparing embryonic vs. adult mean expression across all top-variable genes.
+
+- Formulate H0 and H1 before running the test.
+- Interpret the result at α = 0.05.
+
+```{r B6.2}
+# H0:
+# H1:
+
+# Your code here
+
+```
+
+**B6.3** Create a scatter plot of `mean_embryo` (x-axis) vs. `mean_adult` (y-axis).
+Add a diagonal reference line (`geom_abline(slope = 1, intercept = 0)`).
+How many genes are more highly expressed in adults vs. embryos?
+
+```{r B6.3}
+# Your code here
+
+```
+
+------------------------------------------------------------------------
+
+*Good luck! Ask for help if you get stuck — and remember: errors are part of coding!*
