@@ -13,5 +13,6 @@ url: https://www.youtube.com/watch?v=CwFh76QrHQo
 markdown_r: materials/chapter8/_08_hypothesis_testing_prop_dplyr.Rmd | Chapter 8 – Non-Parametric & Proportion Tests (R Markdown) | | _07_hypothesis_testing_prop.Rmd
 markdown_python: materials/chapter8/_08_hypothesis_testing_prop_python.ipynb | Chapter 8 – Non-Parametric & Proportion Tests (Python Notebook)
 dataset_note: **Datasets:** This sheet uses the ALL/AML leukemia gene expression data and a breast cancer clinical dataset, both loaded directly inside the R Markdown file — no separate download needed.
-bonus_note: **Bonus reference:** A markdown which recaps all simple R steps from reading data to plotting to computing tests!
+bonus_note: **Bonus reference:** An interactive html; A markdown which recaps all simple R steps from reading data to plotting to computing tests (to be done on 4.12)!
+bonus: materials/chapter8/DataAnalysis3FS_Chapter8_interactive.html | Interactive html for chapter 8
 bonus: materials/chapter8/recap_worksheet.Rmd | Simple step-by-step recap from week 1 on (R Markdown)
