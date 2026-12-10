@@ -1,0 +1,301 @@
+---
+title: "Gene expression, obesity and age — Sample solutions"
+output:
+  html_document:
+    theme: readable
+    mathjax: null
+---
+
+In this practical, we use tools from earlier chapters to ask how RNA levels vary between people. We first work through a comparison of a glucose transporter in adipose tissue from women with and without obesity. You will then investigate a different gene in healthy blood donors of different ages. In *Going further*, you can extend your analysis to patients with influenza and explore nine more genes.
+
+Open this file in RStudio and choose **Knit** to run the worked example, the healthy-participant analysis and the optional influenza comparisons.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(fig.width = 6, fig.height = 3.8, fig.align = "center")
+
+# Read a file saved beside the worksheet if available, or use the course site.
+course_url <- "https://bioinfo-mobi.github.io/data-analysis/materials/obesity_age/"
+course_file <- function(name) {
+  if (file.exists(name)) return(name)
+  local_file <- file.path("..", "materials", "obesity_age", name)
+  if (file.exists(local_file)) return(local_file)
+  url(paste0(course_url, name))
+}
+```
+
+```{r packages, message=FALSE}
+library(dplyr)
+library(ggplot2)
+```
+
+# Worked example · Glucose transport and adipose tissue
+
+After a meal, the GLUT4 protein helps fat cells take up glucose from the blood. The instructions for making GLUT4 are carried by RNA from the gene *SLC2A4*. Researchers measured this RNA in samples of fat just beneath the abdominal skin. We can use their data to ask **whether mean *SLC2A4* expression differs between women with obesity and women in the study’s non-obese comparison group**.
+
+Under H₀ the two population means are equal. Under H₁ they differ in either direction. We use a significance level of 0.05 and define the difference as *with obesity minus comparison*.
+
+## What did the study measure?
+
+```{r adipose-inspect}
+adipose <- readRDS(course_file("adipose.rds"))
+# One row describes one woman's biopsy.
+dim(adipose)
+head(adipose, 3)
+table(adipose$group)
+summary(adipose$slc2a4_log2)
+```
+
+There are 30 women with obesity and 26 in the comparison group. The marker column contains normalised RNA measurements on a log₂ scale. A difference of one unit on this scale corresponds to a twofold difference in the original signal.
+
+```{r adipose-prepare}
+# Keep complete records for the two variables in our question.
+fat <- select(adipose, group, slc2a4_log2)
+fat <- na.omit(fat)
+nrow(fat)
+# Put the group with obesity first to set the direction of the t-test.
+fat$group <- factor(fat$group, levels = c("Obese", "Nonobese"),
+                    labels = c("With obesity", "Comparison"))
+```
+
+## How different are the groups?
+
+All 56 biopsies have both measurements. A boxplot shows the centre and spread of each group. Each dot represents one woman, so we can also see how much their values overlap.
+
+```{r adipose-plot, fig.alt="Individual values overlap. The box for women with obesity sits lower than the comparison box, with several points beyond its whiskers."}
+# Jitter the dots sideways only. Each dot keeps its measured expression value.
+set.seed(7)
+ggplot(fat, aes(x = group, y = slc2a4_log2)) +
+  geom_boxplot(outlier.shape = NA, fill = "grey90") +
+  geom_jitter(width = 0.12, height = 0, colour = "#216679") +
+  labs(x = "Study group", y = "SLC2A4 expression (log2 signal)")
+```
+
+The line inside each box is the median. It sits lower in the group with obesity, although some women in both groups have similar values. Our question concerns the means, so we calculate those directly.
+
+```{r adipose-means}
+# Group the women first, then calculate one mean per group, as in chapter 1.
+by_group <- group_by(fat, group)
+group_means <- summarise(by_group, n = n(), mean_RNA = mean(slc2a4_log2))
+group_means
+# The factor levels put "With obesity" in the first row and "Comparison" in the second.
+round(group_means$mean_RNA[1] - group_means$mean_RNA[2], 2)
+```
+
+## What does the difference tell us?
+
+Each woman contributed one biopsy, so we treat the measurements as independent. The plot shows a few values beyond the whiskers in the group with obesity. We keep them. With 30 and 26 observations and no pronounced skew in either group, Welch’s two-sample t-test is a reasonable way to compare the means. It allows the groups to have different variances.
+
+```{r adipose-test}
+# The default is a two-sided Welch test with a 95% confidence interval.
+t.test(slc2a4_log2 ~ group, data = fat)
+```
+
+Mean expression was 6.06 in the group with obesity and 6.61 in the comparison group. The estimated difference was **−0.55 log₂ units** (95% confidence interval **−0.79 to −0.31**). The interval lies below zero and p < 0.001, so we reject H₀. These biopsies show lower average *SLC2A4* RNA in women with obesity. To find out whether their fat cells also took up less glucose, we would need to measure glucose uptake itself.
+
+# Your investigation · An age-related signal in healthy blood
+
+Blood contains several kinds of white blood cells. An earlier study of lymphocytes, one of those types, found an association between age and RNA from a gene called *LRRN3*. A team studying influenza also collected whole blood from healthy volunteers. Their measurements let you ask whether a similar pattern appears across people of different ages in whole blood.
+
+**Among the healthy participants, does *LRRN3* expression tend to rise or fall with age?** Use each person’s age in years. Before looking at the results, write H₀ and a two-sided H₁ for the population rank correlation. Use a significance level of 0.05.
+
+**H₀** The population Spearman rank correlation between age and *LRRN3* expression among healthy people is zero.\
+**H₁** The population rank correlation differs from zero.
+
+## Getting to know the participants
+
+```{r blood-load}
+# Load the healthy participants and the marker for this question.
+blood <- readRDS(course_file("blood_healthy.rds"))
+```
+
+| Column | Meaning |
+|---|---|
+| `sample_id`, `sample_label` | Public sample ID and the researchers’ label |
+| `age_years` | Recorded age in years |
+| `LRRN3` | Normalised RNA signal for *LRRN3* on a log₂ scale |
+
+Display the first few rows. What does one row represent, and which two columns answer the question?
+
+```{r blood-preview}
+head(blood, 3)
+```
+
+Each row is a whole-blood sample from one healthy person. The two measurements we need are `age_years` and `LRRN3`.
+
+Find the dimensions of the table and the ranges of age and expression. Does any sample ID appear twice? Check the two analysis columns for missing values.
+
+```{r blood-inspect}
+dim(blood)
+range(blood$age_years, na.rm = TRUE)
+range(blood$LRRN3, na.rm = TRUE)
+anyDuplicated(blood$sample_id)
+colSums(is.na(select(blood, age_years, LRRN3)))
+```
+
+The table has 52 rows and four columns. Ages range from 20 to 75 years and expression from 6.59 to 10.84 log₂ units. All sample IDs are unique, and every person has both measurements.
+
+## Choosing the observations
+
+Create a table called `donors` with age in years and *LRRN3* expression. Keep people with both measurements. How many complete pairs do you have?
+
+```{r blood-prepare}
+donors <- select(blood, age_years, LRRN3)
+donors <- na.omit(donors)
+nrow(donors)
+```
+
+<details>
+
+<summary>Check your participant count</summary>
+
+You should have 52 complete pairs. As in the adipose example, use `select()` for the two columns you need, then `na.omit()`.
+
+</details>
+
+## Looking for a pattern
+
+Make a scatterplot with age on the horizontal axis and expression on the vertical axis. Use `ggplot()` and `geom_point()` as in chapter 2. Describe the overall direction and the spread among people of similar ages.
+
+```{r blood-plot, fig.alt="LRRN3 expression generally declines with age. People in their fifties span several log2 units."}
+ggplot(donors, aes(x = age_years, y = LRRN3)) +
+  geom_point(colour = "#216679") +
+  labs(x = "Age (years)", y = "LRRN3 expression (log2 signal)")
+```
+
+Expression generally falls as age increases. People of similar ages can still have quite different values. For example, among those in their fifties we see both a reading below 7 and readings above 9.
+
+Calculate Spearman’s rank correlation. What do its sign and size tell you about the ordering of people by age and expression?
+
+<details>
+
+<summary>R hint for the correlation and test</summary>
+
+As in chapter 3, `cor(x, y, method = "spearman")` gives the coefficient. Use the same two vectors in `cor.test()` with `method = "spearman"`. Add `exact = FALSE` for an approximate p-value because some participants share an age.
+
+</details>
+
+```{r blood-rho}
+cor(donors$age_years, donors$LRRN3, method = "spearman")
+```
+
+Spearman’s ρ is −0.69. Older people generally rank lower for expression, with some overlap in expression between older and younger participants.
+
+## What can you conclude?
+
+A rank correlation asks whether one measurement tends to rise or fall as the other increases. Use your scatterplot and the way the samples were collected to explain why this test fits the question. Test your hypotheses from the start of this section.
+
+Each participant supplied one sample, so we treat these observations as independent. The scatterplot suggests a downward trend. A rank test captures that tendency without assuming a fixed amount of change per year.
+
+```{r blood-test}
+cor.test(donors$age_years, donors$LRRN3, method = "spearman",
+         alternative = "two.sided", exact = FALSE)
+```
+
+Report the number of people, the correlation, the p-value and your decision about H₀. What does the result tell you about differences *between people*? What would you need to measure to learn how expression changes as *one person* ages?
+
+Among **52 healthy participants**, Spearman’s **ρ = −0.694** (two-sided **p ≈ 1.19 × 10⁻⁸**). We reject H₀ at 0.05. Older participants tended to have less *LRRN3* RNA in whole blood. Samples taken from the same people over several years would help us learn how expression changes within a person. Changes in the mix of blood cells could contribute to either pattern.
+
+## Going further · Age and influenza in whole blood
+
+The same team took blood from patients with confirmed influenza. The larger table includes the healthy people you just studied and the patients in the same age range, 20–75 years. Does the age pattern for *LRRN3* also appear during influenza? Do genes involved in the immune response show a similar pattern?
+
+The solutions below use the extended table. To knit only the core analyses, set `run_further` to `FALSE`.
+
+```{r panel-load}
+panel <- readRDS(course_file("blood_panel.rds"))
+```
+
+Each row is one person. `condition` is `Healthy` or `Influenza`, and `age_group` splits the recorded ages into `20-49` and `50-75`. All ten gene columns use the same log₂ signal scale.
+
+| Genes | Why they are in the table |
+|---|---|
+| `LRRN3` | The age-related marker from your first analysis |
+| `IFIT1`, `ISG15`, `MX1`, `OAS1` | Genes that respond to interferons, signals released during viral infections |
+| `CD3D`, `CD3E`, `IL7R` | Genes associated with T cells, a type of white blood cell |
+| `S100A8`, `S100A9` | Genes often expressed in white blood cells such as neutrophils and monocytes |
+
+### Compare conditions within each age band
+
+Start with *LRRN3*. Use `group_by()` and `summarise()` to count people and find the mean for each combination of `age_group` and `condition`. Plot expression by condition and add `facet_wrap(~ age_group)` to see the two bands side by side. Within each band, calculate *influenza minus healthy* in log₂ units.
+
+```{r panel-conditions, eval=run_further, fig.alt="LRRN3 expression is lower on average among influenza patients in each age band. The separation is larger at ages 20 to 49."}
+set.seed(7)
+ggplot(panel, aes(x = condition, y = LRRN3)) +
+  geom_boxplot(outlier.shape = NA, fill = "grey90") +
+  geom_jitter(width = 0.12, height = 0, alpha = 0.65, colour = "#216679") +
+  facet_wrap(~ age_group) +
+  labs(x = "Study group", y = "LRRN3 expression (log2 signal)")
+
+groups <- group_by(panel, age_group, condition)
+cell_means <- summarise(groups, n = n(), avg = mean(LRRN3), .groups = "drop")
+cell_means
+# Subtract the healthy mean from the influenza mean within the same age band.
+by_age <- group_by(cell_means, age_group)
+summarise(by_age, flu_minus_healthy = avg[condition == "Influenza"] -
+                                      avg[condition == "Healthy"])
+```
+
+In the 20–49 band the healthy and influenza means are 9.88 and 7.95 (32 and 48 people). In the 50–75 band they are 8.53 and 7.53 (20 and 50 people). The estimated influenza-minus-healthy differences are **−1.93** and **−0.99 log₂ units**, respectively. The samples from patients with influenza have lower mean *LRRN3* in both bands.
+
+### Compare ages within each condition
+
+Read the same four means the other way. Calculate *50–75 minus 20–49* for healthy participants, then for patients with influenza. Which condition shows the larger age difference in this sample?
+
+```{r panel-ages, eval=run_further}
+by_condition <- group_by(cell_means, condition)
+summarise(by_condition, older_minus_younger = avg[age_group == "50-75"] -
+                                              avg[age_group == "20-49"])
+```
+
+The older band averages **1.35 log₂ units lower** among healthy participants and **0.42 units lower** among influenza patients. We see a larger age difference among the healthy people in this sample.
+
+### Try a second gene
+
+Repeat both comparisons for *ISG15*. How do the directions and sizes of the differences compare with what you saw for *LRRN3*? You can try another gene from the table in the same way.
+
+```{r panel-genes, eval=run_further}
+isg_means <- summarise(group_by(panel, age_group, condition),
+                       avg = mean(ISG15), .groups = "drop")
+isg_means
+
+by_age <- group_by(isg_means, age_group)
+summarise(by_age, flu_minus_healthy = avg[condition == "Influenza"] -
+                                      avg[condition == "Healthy"])
+
+by_condition <- group_by(isg_means, condition)
+summarise(by_condition, older_minus_younger = avg[age_group == "50-75"] -
+                                              avg[age_group == "20-49"])
+```
+
+Mean *ISG15* is **higher** in influenza patients in both bands, by **3.08** and **1.84 log₂ units**. *LRRN3* showed the opposite direction. For *ISG15*, the older-minus-younger difference is small among healthy participants (**−0.06**) and larger among patients with influenza (**−1.30**). These are descriptive differences between the people sampled.
+
+### Which genes vary together?
+
+Make a scatterplot of *IFIT1* and *MX1* and colour the points by condition. Calculate Spearman’s correlation for everyone together, then separately for healthy participants and patients with influenza. Do people with higher expression of one gene also tend to have higher expression of the other within each condition?
+
+```{r panel-correlation, eval=run_further, fig.alt="IFIT1 and MX1 tend to rise together in both conditions. Colours and symbols distinguish healthy participants and influenza patients."}
+ggplot(panel, aes(x = IFIT1, y = MX1, colour = condition, shape = condition)) +
+  geom_point(alpha = 0.75) +
+  labs(x = "IFIT1 expression (log2 signal)", y = "MX1 expression (log2 signal)",
+       colour = "Study group", shape = "Study group")
+
+cor(panel$IFIT1, panel$MX1, method = "spearman")
+summarise(group_by(panel, condition), rho = cor(IFIT1, MX1, method = "spearman"))
+```
+
+Across all 150 people, ρ is **0.93**. The association is positive within both conditions as well, with **ρ = 0.66** among healthy participants and **ρ = 0.95** among influenza patients. People with higher *IFIT1* tend to have higher *MX1* even when compared with others in the same condition.
+
+For a final challenge, select the ten gene columns and apply `cor()` to the whole table of expression values, as in chapter 3. Use Spearman’s method. Pick another pair off the diagonal and describe its association.
+
+```{r panel-matrix, eval=run_further}
+# In this table the ten gene columns run from LRRN3 through S100A9.
+genes <- select(panel, LRRN3:S100A9)
+gene_cor <- cor(genes, method = "spearman")
+round(gene_cor, 2)
+```
+
+For example, *IL7R* and *S100A8* have ρ ≈ −0.75 across all participants. Samples that rank high for one gene tend to rank low for the other. Differences in the mix of immune cells in whole blood could contribute to this pattern.
+
+## Data sources
+
+Arner and colleagues collected the adipose biopsies. The whole-blood data come from an influenza study that included healthy controls. Hong and colleagues identified *LRRN3* as an age-associated gene in lymphocytes. [Adipose study (GSE25401)](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE25401) · [Blood study (GSE101702)](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE101702) · [Influenza study methods](https://doi.org/10.1186/s12920-020-0672-7) · [Earlier *LRRN3* study](https://doi.org/10.1371/journal.pone.0003024)
