@@ -5,5 +5,6 @@ topics: TP/FP/TN/FN · Power of a Test · Multiple Testing · FDR
 slides: materials/chapter9/chapter9_lecture_slides.pdf
 slides_label: Chapter 9 – Power of a test / Multiple testing (PDF slides)
 
+bonus: materials/worksheet_recap_repo_package.zip | Zip-File for Recap
 markdown_r: materials/chapter9/_09_power_multipletesting_lecture.Rmd | Chapter 9 – Use this lecture markdown along the slides
 markdown_r: materials/chapter9/exercises.Rmd | Chapter 9 – Exercises on chapter 9
