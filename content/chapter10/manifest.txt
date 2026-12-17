@@ -19,3 +19,4 @@ url: https://www.youtube.com/watch?v=LF9m43W325c
 markdown_r: materials/chapter10/_10_regression_analysis_dplyr.Rmd | Chapter 10 – Regression Analysis (R Markdown)
 markdown_python: materials/chapter10/_10_regression_analysis_python.ipynb | Chapter 10 – Regression Analysis (Python Notebook)
 dataset_note: **Dataset:** This sheet uses the full diabetes dataset to predict cholesterol level, loaded directly inside the R Markdown file — no separate download needed.
+bonus: materials/chapter10/DataAnalysis3FS_Chapter10_interactive.html | Interactive html 

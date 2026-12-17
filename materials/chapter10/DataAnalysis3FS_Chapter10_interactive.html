@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Analysis – Week 8 : Regression analysis</title>
+<style>
+  :root{--ink:#1f2937;--mute:#6b7280;--line:#e5e7eb;--bg:#f8fafc;--card:#fff;--blue:#2563eb;--red:#dc2626;--green:#059669;--amber:#d97706;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header{background:#0f172a;color:#fff;padding:18px 24px}
+  header h1{margin:0;font-size:1.35rem;font-weight:650}
+  header p{margin:4px 0 0;color:#cbd5e1;font-size:.92rem}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px}
+  nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  nav button{border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:8px;font-size:.93rem;cursor:pointer;color:var(--ink)}
+  nav button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .panel{display:none}.panel.active{display:block}
+  .intro{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px 16px;margin-bottom:14px;font-size:.94rem}
+  .grid{display:grid;grid-template-columns:310px 1fr;gap:16px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .ctl{margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;font-size:.9rem;font-weight:600;margin-bottom:3px}
+  .ctl label span.v{font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%}
+  select{width:100%;padding:6px;border-radius:6px;border:1px solid var(--line);font-size:.92rem}
+  button.act{background:var(--blue);color:#fff;border:0;border-radius:7px;padding:8px 12px;font-size:.9rem;cursor:pointer;margin:0 6px 6px 0}
+  button.sec{background:#e5e7eb;color:var(--ink)}
+  .chk{font-size:.9rem;display:flex;align-items:center;gap:6px;margin:6px 0 12px}
+  canvas{width:100%;display:block}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  .stats{font-size:.9rem;margin-top:10px}
+  .stats table{border-collapse:collapse;width:100%}
+  .stats td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}
+  .stats td+td{text-align:right}
+  .note{color:var(--mute);font-size:.84rem;margin-top:6px}
+  .ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
+  h3{margin:2px 0 8px;font-size:1rem}
+  .qbox{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px 16px;margin-top:14px;font-size:.94rem}
+  .qbox h3{margin:0 0 6px;color:#92400e}
+  .qbox ol{margin:4px 0 0 20px;padding:0}.qbox li{margin:4px 0}
+  .qbox details{margin-top:3px;color:#374151}.qbox summary{cursor:pointer;color:#92400e;font-size:.84rem}
+  footer{color:var(--mute);font-size:.8rem;text-align:center;padding:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Week 8 · Regression analysis</h1>
+  <p>Interactive companion – Data Analysis (Molecular Biotechnology). Make a guess first, then move the sliders.</p>
+</header>
+<div class="wrap">
+<nav id="nav">
+  <button data-tab="t1" class="active">1 · Least squares</button>
+  <button data-tab="t2">2 · Variance decomposition &amp; R²</button>
+  <button data-tab="t3">3 · F-test</button>
+  <button data-tab="t4">4 · Uncertainty of the slope</button>
+  <button data-tab="t5">5 · Residual diagnostics</button>
+  <button data-tab="t6">6 · Correlated variables</button>
+  <button data-tab="t7">7 · Stop and think: plants</button>
+</nav>
+
+<section id="t1" class="panel active">
+  <div class="intro"><b>Which line is the best line?</b> Try to fit the line by hand. Each red square has an area of e<sub>i</sub>² (squared residual). Least squares looks for the intercept b₀ and the slope b₁ which make the <b>total red area (SSR)</b> as small as possible.</div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Intercept b₀ <span class="v" id="t1aV"></span></label><input type="range" id="t1a" min="-2" max="10" step="0.05" value="7"></div>
+      <div class="ctl"><label>Slope b₁ <span class="v" id="t1bV"></span></label><input type="range" id="t1b" min="-1" max="2" step="0.01" value="-0.2"></div>
+      <label class="chk"><input type="checkbox" id="t1line"> show the regression line</label>
+      <label class="chk"><input type="checkbox" id="t1sq" checked> show squared residuals</label>
+      <label class="chk"><input type="checkbox" id="t1best"> show the least-squares line</label>
+      <button class="act" id="t1new">New data</button>
+      <div class="stats" id="t1stats"></div>
+    </div>
+    <div class="card">
+      <h3>Data, your line (blue) and the residuals (red)</h3>
+      <canvas id="t1c" style="height:380px"></canvas>
+      <h3 style="margin-top:12px">SSR as a function of the slope (for your intercept)</h3>
+      <canvas id="t1s" style="height:200px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Set b₁ = 0. Which value of b₀ gives the smallest SSR? What is this value?<details><summary>answer</summary>The mean of Y. This is the null model, and its SSR is the SST.</details></li>
+    <li>Find the best line by hand, then tick <i>show the least-squares line</i>. How close did you get?</li>
+    <li>Why do we minimize the sum of the <i>squared</i> residuals, and not simply the sum of the residuals?<details><summary>answer</summary>Positive and negative residuals cancel. Every line through (x̄, ȳ) has a sum of residuals of 0, however bad it is.</details></li>
+  </ol></div>
+</section>
+
+<section id="t2" class="panel">
+  <div class="intro"><b>SST = SSM + SSR.</b> The total variation of Y around its mean splits into the part explained by the line and the part that remains in the residuals. <b>R² = SSM / SST</b>.</div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>True slope <span class="v" id="t2bV"></span></label><input type="range" id="t2b" min="-2" max="2" step="0.05" value="0.8"></div>
+      <div class="ctl"><label>Noise σ <span class="v" id="t2sV"></span></label><input type="range" id="t2s" min="0.05" max="6" step="0.05" value="2"></div>
+      <div class="ctl"><label>Sample size n <span class="v" id="t2nV"></span></label><input type="range" id="t2n" min="3" max="200" step="1" value="40"></div>
+      <button class="act" id="t2new">New sample</button>
+      <div class="stats" id="t2stats"></div>
+    </div>
+    <div class="card">
+      <div class="two">
+        <div><h3>SST: data vs. mean</h3><label class="chk" style="margin:0 0 4px"><input type="checkbox" id="t2l1"> show lines</label><canvas id="t2c1" style="height:250px"></canvas></div>
+        <div><h3>SSM: line vs. mean</h3><label class="chk" style="margin:0 0 4px"><input type="checkbox" id="t2l2"> show lines</label><canvas id="t2c2" style="height:250px"></canvas></div>
+        <div><h3>SSR: data vs. line</h3><label class="chk" style="margin:0 0 4px"><input type="checkbox" id="t2l3"> show lines</label><canvas id="t2c3" style="height:250px"></canvas></div>
+        <div><h3>The decomposition</h3><canvas id="t2c4" style="height:250px"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Keep the slope fixed and increase the noise. What happens to R²? Has the underlying relationship changed?<details><summary>answer</summary>R² drops, although the true slope is the same. R² measures how tightly the points scatter around the line relative to the total variation.</details></li>
+    <li>Set the slope to −1. Can R² be negative?<details><summary>answer</summary>No. Here R² = r², the sign of the correlation is lost.</details></li>
+    <li>Set n = 3 and draw new samples several times. How often do you get an impressive R²? And what would happen with n = 2?</li>
+  </ol></div>
+</section>
+
+<section id="t3" class="panel">
+  <div class="intro"><b>Is the line better than the mean?</b> F = (SSM / 1) / (SSR / (n − 2)). If H₀ is true (true slope = 0), F follows an <b>F-distribution with 1 and n − 2 degrees of freedom</b>. The p-value is the area to the right of the observed F.</div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>True slope (0 = H₀ is true) <span class="v" id="t3bV"></span></label><input type="range" id="t3b" min="0" max="1.5" step="0.05" value="0.3"></div>
+      <div class="ctl"><label>Noise σ <span class="v" id="t3sV"></span></label><input type="range" id="t3s" min="0.5" max="6" step="0.1" value="2.5"></div>
+      <div class="ctl"><label>Sample size n <span class="v" id="t3nV"></span></label><input type="range" id="t3n" min="4" max="200" step="1" value="20"></div>
+      <button class="act" id="t3new">New sample</button><button class="act sec" id="t3rep">Repeat 2000×</button>
+      <div class="stats" id="t3stats"></div>
+    </div>
+    <div class="card">
+      <h3>Sample, null model (red) and regression model (blue)</h3>
+      <canvas id="t3c" style="height:280px"></canvas>
+      <h3 style="margin-top:12px">F-distribution under H₀ and the observed F</h3>
+      <canvas id="t3f" style="height:250px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Set the true slope to 0 and press <i>New sample</i> repeatedly. Do you ever get p &lt; 0.05? Now press <i>Repeat 2000×</i>: how often?<details><summary>answer</summary>In about 5% of the samples: these are the false positives (type I errors).</details></li>
+    <li>Set the slope to 0.3 and increase n. What happens to R²? And to the p-value?<details><summary>answer</summary>R² stabilizes around its population value, while the p-value keeps decreasing. A significant model is not necessarily a good predictor.</details></li>
+    <li>Name three ways to get a larger F.</li>
+  </ol></div>
+</section>
+
+<section id="t4" class="panel">
+  <div class="intro"><b>The slope is an estimate.</b> Another sample from the same population gives another line. The standard error <b>se(b₁) = s / √Σ(X<sub>i</sub> − X̄)²</b> describes how much b₁ varies from sample to sample. Below, 500 samples are drawn from the same population.</div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>True slope <span class="v" id="t4bV"></span></label><input type="range" id="t4b" min="0" max="1.5" step="0.05" value="0.5"></div>
+      <div class="ctl"><label>Noise σ <span class="v" id="t4sV"></span></label><input type="range" id="t4s" min="0.5" max="6" step="0.1" value="2.5"></div>
+      <div class="ctl"><label>Sample size n <span class="v" id="t4nV"></span></label><input type="range" id="t4n" min="5" max="200" step="1" value="20"></div>
+      <div class="ctl"><label>Range of X values <span class="v" id="t4wV"></span></label><input type="range" id="t4w" min="1" max="10" step="0.5" value="10"></div>
+      <button class="act" id="t4new">New samples</button>
+      <div class="stats" id="t4stats"></div>
+    </div>
+    <div class="card">
+      <h3>Regression lines of 100 samples (black = truth)</h3>
+      <canvas id="t4c" style="height:300px"></canvas>
+      <h3 style="margin-top:12px">Estimated slopes b₁ in 500 samples (red = 0)</h3>
+      <canvas id="t4h" style="height:230px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>List the three things that make se(b₁) smaller. Check each one with a slider and find it in the formula.</li>
+    <li>You can afford 20 mice and want to estimate a dose-response slope. Would you choose doses close together or far apart? (Use <i>Range of X values</i>.) What is the risk of using only the two extreme doses?</li>
+    <li>Find settings where the true slope is large, but many samples give a non-significant slope.</li>
+  </ol></div>
+</section>
+
+<section id="t5" class="panel">
+  <div class="intro"><b>Always look at the residuals.</b> R² and p-values are computed for any data set, also when a linear model makes no sense. The residuals should show no structure along X, have a constant spread and be approximately normal.</div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Data set</label>
+        <select id="t5set">
+          <option value="ok">A</option><option value="curve">B</option><option value="hetero">C</option><option value="outlier">D</option><option value="skew">E</option>
+        </select></div>
+      <label class="chk"><input type="checkbox" id="t5show"> reveal what the problem is</label>
+      <button class="act" id="t5new">New sample</button>
+      <div class="stats" id="t5stats"></div>
+      <div class="note" id="t5txt"></div>
+    </div>
+    <div class="card">
+      <h3>Data and regression line</h3>
+      <canvas id="t5c" style="height:270px"></canvas>
+      <div class="two" style="margin-top:12px">
+        <div><h3>Residuals vs. X</h3><canvas id="t5r" style="height:250px"></canvas></div>
+        <div><h3>QQ-plot of the residuals</h3><canvas id="t5q" style="height:250px"></canvas></div>
+      </div>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Go through data sets A to E. For each one decide, <i>before</i> you reveal the answer: would you trust this linear model? Which of the three plots gave it away?</li>
+    <li>Which data set has a high R² and is still clearly the wrong model?</li>
+    <li>What would you do in each of the problematic cases?</li>
+  </ol></div>
+</section>
+
+<section id="t6" class="panel">
+  <div class="intro"><b>Y = b₁X₁ + b₂X₂ + noise, and both variables really have an effect (b₁ = b₂ = 1).</b> What happens if X₁ and X₂ are correlated? Each dot is the pair of estimates (b₁, b₂) obtained from one sample.</div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>Correlation of X₁ and X₂ <span class="v" id="t6rV"></span></label><input type="range" id="t6r" min="0" max="0.99" step="0.01" value="0"></div>
+      <div class="ctl"><label>Sample size n <span class="v" id="t6nV"></span></label><input type="range" id="t6n" min="15" max="300" step="5" value="50"></div>
+      <div class="ctl"><label>Noise σ <span class="v" id="t6sV"></span></label><input type="range" id="t6s" min="0.5" max="6" step="0.1" value="2.5"></div>
+      <button class="act" id="t6new">New samples</button>
+      <div class="stats" id="t6stats"></div>
+    </div>
+    <div class="card">
+      <div class="two">
+        <div><h3>The explanatory variables (one sample)</h3><canvas id="t6x" style="height:300px"></canvas></div>
+        <div><h3>Estimated (b₁, b₂) in 1000 samples</h3><canvas id="t6b" style="height:300px"></canvas></div>
+      </div>
+      <div class="note">Blue: t-test for b₁ significant (p &lt; 0.05). Grey: not significant. Red cross: the true values (1, 1).</div>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Move the correlation from 0 to 0.95. What happens to se(b₁)? To the share of samples in which b₁ is significant? To the share in which the <i>F-test</i> is significant?</li>
+    <li>Why is the cloud of points tilted? If b₁ is overestimated, what happens to b₂?<details><summary>answer</summary>X₁ and X₂ carry nearly the same information. The data determine b₁ + b₂ well, but not how to split the effect between them.</details></li>
+    <li>In the lecture's stop-and-think example the correlation is 0.7. By which factor does the standard error increase?<details><summary>answer</summary>1/√(1 − 0.7²) = 1.40. A factor of 2 would require r ≈ 0.87.</details></li>
+  </ol></div>
+</section>
+
+<section id="t7" class="panel">
+  <div class="intro"><b>The plant example from the lecture.</b> Model A: Height = 5.2 + 3.8 × Sunlight (R² = 0.45). Model B: Height = 2.1 + 3.2 × Sunlight + 0.8 × Water (R² = 0.52). Is Model B significantly better than Model A?</div>
+  <div class="grid">
+    <div class="card">
+      <div class="ctl"><label>R² of Model A <span class="v" id="t7aV"></span></label><input type="range" id="t7a" min="0" max="0.95" step="0.01" value="0.45"></div>
+      <div class="ctl"><label>R² of Model B <span class="v" id="t7bV"></span></label><input type="range" id="t7b" min="0" max="0.99" step="0.01" value="0.52"></div>
+      <div class="ctl"><label>Sample size n <span class="v" id="t7nV"></span></label><input type="range" id="t7n" min="6" max="150" step="1" value="15"></div>
+      <div class="ctl"><label>SST <span class="v" id="t7tV"></span></label><input type="range" id="t7t" min="100" max="5000" step="100" value="1000"></div>
+      <div class="stats" id="t7stats"></div>
+    </div>
+    <div class="card">
+      <h3>Variance explained</h3>
+      <canvas id="t7v" style="height:150px"></canvas>
+      <h3 style="margin-top:12px">p-value of the partial F-test as a function of the sample size</h3>
+      <canvas id="t7p" style="height:300px"></canvas>
+    </div>
+  </div>
+  <div class="qbox"><h3>Questions to explore</h3><ol>
+    <li>Compute SSR for both models and F on paper (n = 30), then check with the slider.<details><summary>answer</summary>SSR_A = 550, SSR_B = 480. F = 70 / (480/27) = 3.94, p ≈ 0.057.</details></li>
+    <li>Move the SST slider. Why does nothing happen to F?<details><summary>answer</summary>SST multiplies both numerator and denominator and cancels: F = (R²_B − R²_A) / ((1 − R²_B)/(n − 3)).</details></li>
+    <li>From which sample size on is the improvement significant? Is it then also <i>relevant</i>?</li>
+    <li>When one variable is added, F equals t² of that variable. On the slide, Water has t = 2.00. Which n fits?<details><summary>answer</summary>F = 4 requires n ≈ 30. (The numbers on the slide are illustrative: the t-value of Sunlight in Model A, t = 6.33, together with R² = 0.45 would correspond to n ≈ 51.)</details></li>
+  </ol></div>
+</section>
+</div>
+<footer>Data Analysis · Molecular Biotechnology · IPMB, Universität Heidelberg</footer>
+
+<script>
+const $=id=>document.getElementById(id), num=id=>+$(id).value;
+const C={ink:'#1f2937',mute:'#6b7280',line:'#e5e7eb',blue:'#2563eb',red:'#dc2626',green:'#059669',amber:'#d97706'};
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(R){return Math.sqrt(-2*Math.log(1-R()))*Math.cos(2*Math.PI*R());}
+const newSeed=()=>(Math.random()*1e9)|0;
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+/* ---- distributions ---- */
+function lgam(x){const g=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-.000005395239384953];let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const c of g)s+=c/++y;return -t+Math.log(2.5066282746310005*s/x);}
+function betacf(a,b,x){let c=1,d=1-(a+b)*x/(a+1);if(Math.abs(d)<1e-300)d=1e-300;d=1/d;let h=d;
+  for(let m=1;m<=500;m++){let k=m*(b-m)*x/((a-1+2*m)*(a+2*m));d=1+k*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+k/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;h*=d*c;
+    k=-(a+m)*(a+b+m)*x/((a+2*m)*(a+1+2*m));d=1+k*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+k/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const e=d*c;h*=e;if(Math.abs(e-1)<1e-13)break;}
+  return h;}
+function ibeta(x,a,b){if(x<=0)return 0;if(x>=1)return 1;const f=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));return x<(a+1)/(a+b+2)?f*betacf(a,b,x)/a:1-f*betacf(b,a,1-x)/b;}
+const pF=(F,d1,d2)=>F<=0?1:ibeta(d2/(d2+d1*F),d2/2,d1/2);
+const dF=(x,d1,d2)=>Math.exp(lgam((d1+d2)/2)-lgam(d1/2)-lgam(d2/2)+d1/2*Math.log(d1/d2)+(d1/2-1)*Math.log(x)-(d1+d2)/2*Math.log(1+d1*x/d2));
+function qnorm(p){let lo=-9,hi=9;for(let i=0;i<60;i++){const m=(lo+hi)/2,z=Math.abs(m)/Math.SQRT2,t=1/(1+.3275911*z),e=1-((((1.061405429*t-1.453152027)*t+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-z*z),c=.5*(1+Math.sign(m)*e);if(c<p)lo=m;else hi=m;}return (lo+hi)/2;}
+/* ---- regression ---- */
+function fit(x,y){const n=x.length,mx=mean(x),my=mean(y);let sxx=0,sxy=0,sst=0;
+  for(let i=0;i<n;i++){sxx+=(x[i]-mx)**2;sxy+=(x[i]-mx)*(y[i]-my);sst+=(y[i]-my)**2;}
+  const b1=sxy/sxx,b0=my-b1*mx,fv=x.map(v=>b0+b1*v),e=y.map((v,i)=>v-fv[i]),ssr=e.reduce((s,v)=>s+v*v,0),ssm=Math.max(0,sst-ssr),
+  F=ssm/(ssr/(n-2)),se=Math.sqrt(ssr/(n-2)/sxx);
+  return{n,b0,b1,fv,e,sst,ssr,ssm,R2:ssm/sst,F,p:pF(F,1,n-2),se,t:b1/se,mx,my};}
+function sim(seed,n,b1,s,w=10){const R=rng(seed),x=[],y=[];for(let i=0;i<n;i++){const u=5-w/2+w*R();x.push(u);y.push(5+b1*(u-5)+s*gauss(R));}return{x,y};}
+/* ---- drawing ---- */
+function frame(id,x0,x1,y0,y1,xl,yl){const cv=$(id),d=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
+  const L=48,R=w-10,T=10,B=h-38,f={c,L,R,T,B,sx:v=>L+(v-x0)/(x1-x0)*(R-L),sy:v=>B-(v-y0)/(y1-y0)*(B-T),x0,x1,y0,y1};
+  c.strokeStyle=C.line;c.fillStyle=C.mute;c.font='11px sans-serif';c.lineWidth=1;
+  for(const t of ticks(x0,x1)){c.beginPath();c.moveTo(f.sx(t),T);c.lineTo(f.sx(t),B);c.stroke();c.textAlign='center';c.textBaseline='top';c.fillText(t,f.sx(t),B+5);}
+  if(yl!==null)for(const t of ticks(y0,y1)){c.beginPath();c.moveTo(L,f.sy(t));c.lineTo(R,f.sy(t));c.stroke();c.textAlign='right';c.textBaseline='middle';c.fillText(t,L-5,f.sy(t));}
+  c.textAlign='center';c.textBaseline='alphabetic';c.fillText(xl||'',(L+R)/2,h-5);
+  if(yl){c.save();c.translate(12,(T+B)/2);c.rotate(-Math.PI/2);c.fillText(yl,0,0);c.restore();}
+  return f;}
+function ticks(a,b){const r=(b-a)/5,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].map(k=>k*p).find(k=>k>=r),o=[];for(let t=Math.ceil(a/s)*s;t<=b+1e-9;t+=s)o.push(+t.toPrecision(10));return o;}
+function clip(f,fn){f.c.save();f.c.beginPath();f.c.rect(f.L,f.T,f.R-f.L,f.B-f.T);f.c.clip();fn(f.c);f.c.restore();}
+function seg(f,a,b,d,e,col,w=1.5,dash=[]){clip(f,c=>{c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash);c.beginPath();c.moveTo(f.sx(a),f.sy(b));c.lineTo(f.sx(d),f.sy(e));c.stroke();});}
+function line(f,b0,b1,col,w=2,dash=[]){seg(f,f.x0,b0+b1*f.x0,f.x1,b0+b1*f.x1,col,w,dash);}
+function dots(f,x,y,col=C.ink,r=3.5){clip(f,c=>{c.fillStyle=col;for(let i=0;i<x.length;i++){c.beginPath();c.arc(f.sx(x[i]),f.sy(y[i]),r,0,7);c.fill();}});}
+function span(y){const a=Math.min(...y),b=Math.max(...y),m=(b-a)*.1||1;return[a-m,b+m];}
+const fmt=(v,d=2)=>v.toFixed(d);
+const fp=p=>p<1e-4?p.toExponential(1):p.toFixed(4);
+const sig=p=>'<span class="'+(p<.05?'ok':'bad')+'">'+fp(p)+'</span>';
+const tab=rows=>'<table>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>';
+function labels(ids){ids.forEach(id=>{$(id+'V').textContent=$(id).value;});}
+
+/* ===== 1 least squares ===== */
+let S1=11;
+function t1(){labels(['t1a','t1b']);
+  const R=rng(S1),x=[],y=[];for(let i=0;i<12;i++){const u=.6+i*.75+.4*R();x.push(u);y.push(2.5+.6*u+1.1*gauss(R));}
+  const a=num('t1a'),b=num('t1b'),m=fit(x,y);
+  let f=frame('t1c',0,10,-2,12,'X','Y');
+  /* same scale for the side length in pixels, so that squares look square */
+  const on=$('t1line').checked;
+  if(on&&$('t1sq').checked)clip(f,c=>{c.fillStyle='rgba(220,38,38,.16)';c.strokeStyle='rgba(220,38,38,.55)';
+    x.forEach((u,i)=>{const p1=f.sy(y[i]),p2=f.sy(a+b*u),s=Math.abs(p1-p2),px=f.sx(u),l=u>6?px-s:px;c.fillRect(l,Math.min(p1,p2),s,s);c.strokeRect(l,Math.min(p1,p2),s,s);});});
+  if(on)x.forEach((u,i)=>seg(f,u,y[i],u,a+b*u,C.red,1.5));
+  if(on)line(f,a,b,C.blue,2.2);if($('t1best').checked)line(f,m.b0,m.b1,C.green,2,[6,4]);dots(f,x,y);
+  const ssr=s=>x.reduce((t,u,i)=>t+(y[i]-a-s*u)**2,0);
+  const top=Math.max(ssr(-1),ssr(2));f=frame('t1s',-1,2,0,top*1.05,'slope b₁','SSR');
+  if(on)clip(f,c=>{c.strokeStyle=C.mute;c.lineWidth=2;c.beginPath();for(let i=0;i<=200;i++){const s=-1+3*i/200;c[i?'lineTo':'moveTo'](f.sx(s),f.sy(ssr(s)));}c.stroke();});
+  if(on)dots(f,[b],[ssr(b)],C.blue,6);
+  const rows=!on?[]:[['SSR of your line','<b>'+fmt(ssr(b))+'</b>'],['Sum of residuals (not squared)',fmt(y.reduce((t,v,i)=>t+v-a-b*x[i],0))]];
+  if($('t1best').checked)rows.push(['Smallest possible SSR','<span class="ok">'+fmt(m.ssr)+'</span>'],['Least-squares b₀',fmt(m.b0)],['Least-squares b₁',fmt(m.b1)]);
+  $('t1stats').innerHTML=tab(rows);}
+
+/* ===== 2 decomposition ===== */
+let S2=5;
+function t2(){labels(['t2b','t2s','t2n']);
+  const {x,y}=sim(S2,num('t2n'),num('t2b'),num('t2s')),m=fit(x,y),[lo,hi]=span(y.concat([0,10])),r=m.n>80?2.5:3.5,on=i=>$('t2l'+i).checked;
+  let f=frame('t2c1',0,10,lo,hi,'X','Y');if(on(1)){x.forEach((u,i)=>seg(f,u,y[i],u,m.my,C.ink,1));line(f,m.my,0,C.red);}dots(f,x,y,C.ink,r);
+  f=frame('t2c2',0,10,lo,hi,'X','Y');if(on(2)){x.forEach((u,i)=>seg(f,u,m.fv[i],u,m.my,C.green,1.2));line(f,m.my,0,C.red);line(f,m.b0,m.b1,C.blue);}dots(f,x,m.fv,C.blue,r);
+  f=frame('t2c3',0,10,lo,hi,'X','Y');if(on(3)){x.forEach((u,i)=>seg(f,u,y[i],u,m.fv[i],C.amber,1.2));line(f,m.b0,m.b1,C.blue);}dots(f,x,y,C.ink,r);
+  f=frame('t2c4',0,3,0,m.sst*1.15,'',null);
+  clip(f,c=>{const bw=(f.R-f.L)/3*.6,bar=(i,a,b,col,t)=>{const X=f.sx(i+.5)-bw/2;c.fillStyle=col;c.fillRect(X,f.sy(b),bw,f.sy(a)-f.sy(b));c.fillStyle=C.ink;c.font='12px sans-serif';c.textAlign='center';c.fillText(t,X+bw/2,f.sy(b)-5);};
+    bar(0,0,m.sst,'#9ca3af','SST');bar(1,0,m.ssm,C.green,'SSM');bar(2,0,m.ssr,C.amber,'SSR');});
+  $('t2stats').innerHTML=tab([['SST',fmt(m.sst,1)],['SSM',fmt(m.ssm,1)],['SSR',fmt(m.ssr,1)],['SSM + SSR',fmt(m.ssm+m.ssr,1)],['<b>R² = SSM / SST</b>','<b>'+fmt(m.R2,3)+'</b>'],['correlation r',fmt(Math.sign(m.b1)*Math.sqrt(m.R2),3)],['r²',fmt(m.R2,3)]]);}
+
+/* ===== 3 F-test ===== */
+let S3=21,REP3=null;
+function t3(){labels(['t3b','t3s','t3n']);
+  const n=num('t3n'),{x,y}=sim(S3,n,num('t3b'),num('t3s')),m=fit(x,y),[lo,hi]=span(y);
+  let f=frame('t3c',0,10,lo,hi,'X','Y');line(f,m.my,0,C.red);line(f,m.b0,m.b1,C.blue);dots(f,x,y,C.ink,n>80?2.5:3.5);
+  const xm=Math.min(60,Math.max(10,m.F*1.2));f=frame('t3f',0,xm,0,.6,'F','density');
+  clip(f,c=>{const path=(a,b)=>{for(let i=0;i<=400;i++){const u=a+(b-a)*i/400;c.lineTo(f.sx(u),f.sy(Math.min(2,dF(Math.max(u,.01),1,n-2))));}};
+    if(m.F<xm){c.fillStyle='rgba(37,99,235,.28)';c.beginPath();c.moveTo(f.sx(m.F),f.B);path(Math.max(m.F,.01),xm);c.lineTo(f.sx(xm),f.B);c.fill();}
+    c.strokeStyle=C.mute;c.lineWidth=2;c.beginPath();path(.01,xm);c.stroke();});
+  seg(f,Math.min(m.F,xm*.995),0,Math.min(m.F,xm*.995),.6,C.blue,2);
+  f.c.fillStyle=C.blue;f.c.font='12px sans-serif';f.c.textAlign=m.F>xm*.6?'right':'left';f.c.fillText(' observed F = '+fmt(m.F)+' ',f.sx(Math.min(m.F,xm)),f.T+14);
+  const rows=[['SSM / 1',fmt(m.ssm,1)],['SSR / (n − 2)',fmt(m.ssr/(n-2),2)],['<b>F</b>','<b>'+fmt(m.F)+'</b>'],['degrees of freedom','1 and '+(n-2)],['<b>p-value</b>',sig(m.p)],['R²',fmt(m.R2,3)]];
+  if(REP3)rows.push(['<b>2000 samples with p &lt; 0.05</b>','<b>'+fmt(100*REP3,1)+'%</b>']);
+  $('t3stats').innerHTML=tab(rows);}
+
+/* ===== 4 slope uncertainty ===== */
+let S4=31;
+function t4(){labels(['t4b','t4s','t4n','t4w']);
+  const n=num('t4n'),b=num('t4b'),s=num('t4s'),w=num('t4w'),B=[];let ns=0,ses=0;
+  let f=frame('t4c',0,10,-4,14,'X','Y');
+  for(let k=0;k<500;k++){const d=sim(S4+k*7919,n,b,s,w),m=fit(d.x,d.y);B.push(m.b1);ses+=m.se;if(m.p>=.05)ns++;
+    if(k<100)line(f,m.b0,m.b1,'rgba(37,99,235,.16)',1);
+    if(k===0)dots(f,d.x,d.y,'rgba(31,41,55,.55)',3);}
+  line(f,5-5*b,b,C.ink,2);
+  const mb=mean(B),sd=Math.sqrt(B.reduce((t,v)=>t+(v-mb)**2,0)/499);
+  const nb=41,lo=-2,hi=3.5,h=Array(nb).fill(0);B.forEach(v=>{const i=Math.floor((v-lo)/(hi-lo)*nb);h[Math.max(0,Math.min(nb-1,i))]++;});
+  f=frame('t4h',lo,hi,0,Math.max(...h)*1.1,'estimated slope b₁','samples');
+  clip(f,c=>{c.fillStyle='rgba(37,99,235,.6)';h.forEach((v,i)=>{const a=f.sx(lo+i*(hi-lo)/nb),z=f.sx(lo+(i+1)*(hi-lo)/nb);c.fillRect(a+.5,f.sy(v),z-a-1,f.B-f.sy(v));});});
+  seg(f,0,0,0,f.y1,C.red,1.5,[5,4]);seg(f,b,0,b,f.y1,C.ink,1.5);
+  $('t4stats').innerHTML=tab([['true slope',fmt(b)],['mean of the 500 estimates',fmt(mb)],['<b>SD of the 500 estimates</b>','<b>'+fmt(sd,3)+'</b>'],['<b>average se(b₁) from the formula</b>','<b>'+fmt(ses/500,3)+'</b>'],['samples with p ≥ 0.05',fmt(ns/5,1)+'%']]);}
+
+/* ===== 5 diagnostics ===== */
+let S5=41;
+const TXT={ok:'<b>A: everything is fine.</b> Linear relation, constant spread, normal residuals.',
+  curve:'<b>B: the relation is not linear.</b> R² is high, but the residuals form a U. Transform X or add a quadratic term.',
+  hetero:'<b>C: the variance is not constant</b> (heteroscedasticity). The residuals form a funnel, so the standard errors cannot be trusted. Try a log-transformation of Y.',
+  outlier:'<b>D: there is no relation, except for one point.</b> A single extreme observation creates the slope. Check this point, and refit without it.',
+  skew:'<b>E: the residuals are not normal</b> (strongly right-skewed). Best seen in the QQ-plot. A log-transformation of Y often helps.'};
+function t5(){const R=rng(S5),k=$('t5set').value,x=[],y=[];
+  for(let i=0;i<80;i++){const u=10*R(),g=gauss(R);x.push(u);
+    y.push(k==='ok'?2+u+1.5*g:k==='curve'?2+.15*u*u+.8*g:k==='hetero'?2+u+(.15+.45*u)*g:k==='outlier'?5+g:2+u+2.5*(-Math.log(1-R())-1));}
+  if(k==='outlier'){for(let i=0;i<80;i++)x[i]*=.4;x[79]=10;y[79]=16;}
+  const m=fit(x,y);let [lo,hi]=span(y);
+  let f=frame('t5c',0,10.5,lo,hi,'X','Y');line(f,m.b0,m.b1,C.blue);dots(f,x,y,C.ink,3);
+  [lo,hi]=span(m.e);f=frame('t5r',0,10.5,lo,hi,'X','residual');line(f,0,0,C.mute,1.2,[5,4]);dots(f,x,m.e,C.amber,3);
+  const e=[...m.e].sort((a,b)=>a-b),q=e.map((_,i)=>qnorm((i+.5)/80)),b1=(e[59]-e[19])/(qnorm(.75)-qnorm(.25)),b0=e[19]-b1*qnorm(.25);
+  f=frame('t5q',-2.8,2.8,lo,hi,'theoretical quantiles','residual quantiles');line(f,b0,b1,C.red,1.5);dots(f,q,e,C.ink,2.8);
+  $('t5stats').innerHTML=tab([['slope b₁',fmt(m.b1)],['R²',fmt(m.R2,3)],['p-value',sig(m.p)],['cor(X, residuals)',fmt(Math.abs(m.e.reduce((t,v,i)=>t+v*(x[i]-m.mx),0))<1e-6?0:NaN,3)]]);
+  $('t5txt').innerHTML=$('t5show').checked?TXT[k]:'';}
+
+/* ===== 6 correlated variables ===== */
+let S6=51;
+function t6(){labels(['t6r','t6n','t6s']);
+  const r=num('t6r'),n=num('t6n'),s=num('t6s'),R=rng(S6),M=1000,P=[],Q=[];let sig1=0,sig2=0,sigF=0,ses=0,r2=0,X1,X2;
+  const x1=new Float64Array(n),x2=new Float64Array(n),y=new Float64Array(n);
+  for(let k=0;k<M;k++){let m1=0,m2=0,my=0;
+    for(let i=0;i<n;i++){const a=gauss(R),b=r*a+Math.sqrt(1-r*r)*gauss(R);x1[i]=a;x2[i]=b;y[i]=a+b+s*gauss(R);m1+=a;m2+=b;my+=y[i];}
+    if(k===0){X1=Array.from(x1);X2=Array.from(x2);}
+    m1/=n;m2/=n;my/=n;let a11=0,a22=0,a12=0,c1=0,c2=0,sst=0;
+    for(let i=0;i<n;i++){const u=x1[i]-m1,v=x2[i]-m2,z=y[i]-my;a11+=u*u;a22+=v*v;a12+=u*v;c1+=u*z;c2+=v*z;sst+=z*z;}
+    const D=a11*a22-a12*a12,b1=(a22*c1-a12*c2)/D,b2=(a11*c2-a12*c1)/D,ssm=b1*c1+b2*c2,ssr=sst-ssm,s2=ssr/(n-3),
+    se1=Math.sqrt(s2*a22/D),se2=Math.sqrt(s2*a11/D),p1=pF((b1/se1)**2,1,n-3);
+    ses+=se1;r2+=ssm/sst;if(p1<.05)sig1++;if(pF((b2/se2)**2,1,n-3)<.05)sig2++;if(pF(ssm/2/s2,2,n-3)<.05)sigF++;
+    (p1<.05?P:Q).push([b1,b2]);}
+  let f=frame('t6x',-3.5,3.5,-3.5,3.5,'X₁','X₂');dots(f,X1,X2,'rgba(31,41,55,.55)',3);
+  f=frame('t6b',-3,5,-3,5,'b₁','b₂');line(f,0,0,C.line,1);seg(f,0,-3,0,5,C.mute,1);seg(f,-3,0,5,0,C.mute,1);
+  dots(f,Q.map(v=>v[0]),Q.map(v=>v[1]),'rgba(107,114,128,.4)',2.3);dots(f,P.map(v=>v[0]),P.map(v=>v[1]),'rgba(37,99,235,.5)',2.3);
+  seg(f,.75,1,1.25,1,C.red,2.5);seg(f,1,.75,1,1.25,C.red,2.5);
+  const pc=v=>fmt(100*v/M,0)+'%';
+  $('t6stats').innerHTML=tab([['average se(b₁)',fmt(ses/M)],['increase in se due to correlation<br>1/√(1 − r²)','× '+fmt(1/Math.sqrt(1-r*r))],['<b>b₁ significant</b>','<b>'+pc(sig1)+'</b>'],['<b>b₂ significant</b>','<b>'+pc(sig2)+'</b>'],['<b>F-test significant</b>','<b>'+pc(sigF)+'</b>'],['average R²',fmt(r2/M)]]);}
+
+/* ===== 7 plants ===== */
+function t7(){if(num('t7b')<num('t7a'))$('t7b').value=$('t7a').value;
+  labels(['t7a','t7b','t7n','t7t']);
+  const A=num('t7a'),B=num('t7b'),n=num('t7n'),T=num('t7t'),ra=T*(1-A),rb=T*(1-B),F=(ra-rb)/(rb/(n-3)),p=pF(F,1,n-3);
+  let f=frame('t7v',0,1,0,2,'share of the total variance',null);
+  clip(f,c=>{const bar=(y,a,b,col,t)=>{c.fillStyle=col;c.fillRect(f.sx(a),f.sy(y+.82),f.sx(b)-f.sx(a),f.sy(y)-f.sy(y+.82));if(b-a>.1){c.fillStyle='#fff';c.font='12px sans-serif';c.textAlign='center';c.fillText(t,f.sx((a+b)/2),f.sy(y+.32));}};
+    bar(1.08,0,A,C.blue,'Model A: Sunlight');bar(1.08,A,1,'#d1d5db','');
+    bar(.08,0,A,C.blue,'Model B: Sunlight');bar(.08,A,B,C.green,'+ Water');bar(.08,B,1,'#d1d5db','');});
+  f=frame('t7p',6,150,0,.5,'sample size n','p-value');
+  clip(f,c=>{c.strokeStyle=C.blue;c.lineWidth=2.2;c.beginPath();for(let k=6;k<=150;k++){c[k>6?'lineTo':'moveTo'](f.sx(k),f.sy(pF((ra-rb)/(rb/(k-3)),1,k-3)));}c.stroke();});
+  seg(f,6,.05,150,.05,C.red,1.2,[5,4]);dots(f,[n],[Math.min(p,.5)],p<.05?C.green:C.red,6);
+  $('t7stats').innerHTML=tab([['SSR Model A',fmt(ra,0)],['SSR Model B',fmt(rb,0)],['additional variance explained',fmt(100*(B-A),0)+'%'],['degrees of freedom','1 and '+(n-3)],['<b>F</b>','<b>'+fmt(F)+'</b>'],['<b>p-value</b>',sig(p)]]);}
+
+/* ===== wiring ===== */
+const T={t1,t2,t3,t4,t5,t6,t7};
+let cur='t1';
+function show(id){cur=id;document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===id));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));T[id]();}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+document.querySelectorAll('.panel').forEach(p=>{p.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',()=>{if(p.id==='t3')REP3=null;T[p.id]();}));});
+$('t1new').onclick=()=>{S1=newSeed();$('t1best').checked=false;$('t1line').checked=false;t1();};
+$('t2new').onclick=()=>{S2=newSeed();[1,2,3].forEach(i=>$('t2l'+i).checked=false);t2();};
+$('t3new').onclick=()=>{S3=newSeed();t3();};
+$('t3rep').onclick=()=>{let k=0;for(let i=0;i<2000;i++){const d=sim(newSeed(),num('t3n'),num('t3b'),num('t3s'));if(fit(d.x,d.y).p<.05)k++;}REP3=k/2000;t3();};
+$('t4new').onclick=()=>{S4=newSeed();t4();};
+$('t5new').onclick=()=>{S5=newSeed();t5();};
+$('t5set').addEventListener('change',()=>{$('t5show').checked=false;t5();});
+$('t6new').onclick=()=>{S6=newSeed();t6();};
+window.addEventListener('resize',()=>T[cur]());
+show('t1');
+</script>
+</body>
+</html>
