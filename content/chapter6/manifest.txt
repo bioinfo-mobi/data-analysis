@@ -11,6 +11,7 @@ video: 6.2 Confidence intervals
 url: https://www.youtube.com/watch?v=3kKXZRjjLIE
 
 markdown_r: materials/chapter6/_06_Distributions_CLT_dplyr.Rmd | Chapter 6 – Distributions, CLT & Confidence Intervals (R Markdown)
+markdown_r: materials/chapter6/_06_Distributions_CLT_sol_dplyr.Rmd | Chapter 6 – Distributions, CLT & Confidence Intervals Solution (R Markdown)
 markdown_python: materials/chapter6/_06_Distributions_CLT_python.ipynb | Chapter 6 – Distributions, CLT & Confidence Intervals (Python Notebook)
 bonus_note: **Bonus material** an interactive html file on CLT and confidence intervals
 bonus: materials/chapter6/_06_interactive_CLT_CI.html | Interactive: CLT & Confidence Intervals (HTML)
