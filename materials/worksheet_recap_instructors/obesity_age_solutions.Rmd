@@ -6,7 +6,7 @@ output:
     mathjax: null
 ---
 
-In this practical, we use tools from earlier chapters to ask how RNA levels vary between people. We first work through a comparison of a glucose transporter in adipose tissue from women with and without obesity. You will then investigate a different gene in healthy blood donors of different ages. In *Going further*, you can extend your analysis to patients with influenza and explore nine more genes.
+In this practical, we use tools from earlier chapters to ask how RNA levels vary between people. We first work through a comparison of a glucose transporter in adipose tissue from women with and without obesity. You will then investigate a different gene in healthy blood donors of different ages. In *Going further*, you can extend your analysis to patients with influenza and explore nine more genes, using chi² tests and linear regression along the way.
 
 Open this file in RStudio and choose **Knit** to run the worked example, the healthy-participant analysis and the optional influenza comparisons.
 
@@ -21,6 +21,9 @@ course_file <- function(name) {
   if (file.exists(local_file)) return(local_file)
   url(paste0(course_url, name))
 }
+
+# Set to FALSE to knit without the optional Going further section.
+run_further <- TRUE
 ```
 
 ```{r packages, message=FALSE}
@@ -295,6 +298,210 @@ round(gene_cor, 2)
 ```
 
 For example, *IL7R* and *S100A8* have ρ ≈ −0.75 across all participants. Samples that rank high for one gene tend to rank low for the other. Differences in the mix of immune cells in whole blood could contribute to this pattern.
+
+### Are the two conditions balanced for age?
+
+The comparisons above assume that both conditions include a similar mix of younger and older people. Count people by `condition` and `age_group` with `table()`. Write H₀ and H₁, then test them with `chisq.test()` as in chapter 8. Compare the observed counts with the expected counts stored in the result as `$expected`.
+
+**H₀** Age band and condition are independent: both conditions have the same proportion of people aged 50–75.\
+**H₁** The proportion aged 50–75 differs between conditions.
+
+```{r panel-balance, eval=run_further}
+age_counts <- table(panel$condition, panel$age_group)
+age_counts
+balance_test <- chisq.test(age_counts)
+balance_test
+round(balance_test$expected, 1)
+```
+
+Among healthy participants, **20 of 52 (38%)** are aged 50–75, compared with **50 of 98 (51%)** of patients with influenza. If H₀ were true we would expect about 24 older healthy participants rather than 20. The test gives **χ² = 1.68, df = 1, p = 0.20**. For a 2×2 table R applies Yates’ continuity correction by default. We do not reject H₀: the age mix in the two conditions is compatible with chance. Even so, comparing conditions within each age band, as we did above, guards against a small imbalance.
+
+Now split age into three bands, 20–39, 40–59 and 60–75, and repeat the test. How many degrees of freedom does it have, and why? Use the standardised residuals, `$stdres`, to find the cell that departs most from what H₀ predicts.
+
+<details>
+
+<summary>R hint for three age bands</summary>
+
+`cut(panel$age_years, breaks = c(19, 39, 59, 75), labels = c("20-39", "40-59", "60-75"))` puts each age into one band. A standardised residual beyond about ±2 marks a cell with clearly more or fewer people than H₀ predicts.
+
+</details>
+
+```{r panel-bands, eval=run_further}
+# cut() uses intervals closed on the right: (19, 39], (39, 59] and (59, 75].
+age_band3 <- cut(panel$age_years, breaks = c(19, 39, 59, 75),
+                 labels = c("20-39", "40-59", "60-75"))
+band_counts <- table(panel$condition, age_band3)
+band_counts
+band_test <- chisq.test(band_counts)
+band_test
+round(band_test$expected, 1)
+round(band_test$stdres, 2)
+```
+
+With two conditions and three bands, the table has (2 − 1) × (3 − 1) = **2 degrees of freedom**. The test gives **χ² = 6.94, df = 2, p = 0.031**, so at the 0.05 level we reject independence. The largest standardised residual belongs to **healthy participants aged 60–75**: only **5** people, against **11.1** expected (residual **−2.55**). The two broad bands hid this shortage of older healthy volunteers. Estimates for the oldest healthy people therefore rest on very few samples.
+
+### How many people look interferon-high?
+
+Call a person *interferon-high* if their *ISG15* expression is above the 95th percentile of the healthy participants. Use `quantile()` to find that cut-off. Count interferon-high people in each condition and test whether the proportion differs between conditions. What information do you lose by turning a measurement into a yes-or-no label?
+
+```{r panel-isg-high, eval=run_further}
+healthy <- filter(panel, condition == "Healthy")
+isg_cutoff <- quantile(healthy$ISG15, 0.95)
+isg_cutoff
+
+panel_isg <- mutate(panel, interferon = ifelse(ISG15 > isg_cutoff, "High", "Not high"))
+isg_counts <- table(panel_isg$condition, panel_isg$interferon)
+isg_counts
+isg_test <- chisq.test(isg_counts)
+isg_test
+round(isg_test$expected, 1)
+```
+
+The cut-off is **13.42 log₂ units**. By construction, few healthy participants exceed it: **3 of 52 (6%)**. Among patients with influenza, **63 of 98 (64%)** are interferon-high. The test gives **χ² = 44.9, df = 1, p ≈ 2.1 × 10⁻¹¹**, and all expected counts are well above 5. The labels discard *how far* each person lies from the cut-off: a patient just above 13.42 counts the same as one at 17, and a value just below the line counts as “not high”. A different cut-off would also give different counts.
+
+### Age and *LRRN3* as counts
+
+Within each condition, label each person as above or at-or-below that condition's median *LRRN3*. For healthy participants, make a table of `age_group` against this label and test it. Check the expected counts, and compare the p-value with `fisher.test()`. Repeat for patients with influenza. How do these results fit with the age differences in means that you calculated earlier?
+
+```{r panel-lrrn3-counts, eval=run_further}
+healthy_level <- ifelse(healthy$LRRN3 > median(healthy$LRRN3),
+                        "Above median", "At or below")
+healthy_counts <- table(healthy$age_group, healthy_level)
+healthy_counts
+healthy_test <- chisq.test(healthy_counts)
+healthy_test
+healthy_test$expected
+fisher.test(healthy_counts)
+
+flu <- filter(panel, condition == "Influenza")
+flu_level <- ifelse(flu$LRRN3 > median(flu$LRRN3), "Above median", "At or below")
+flu_counts <- table(flu$age_group, flu_level)
+flu_counts
+chisq.test(flu_counts)
+fisher.test(flu_counts)
+```
+
+Among healthy participants, **23 of 32** younger people are above the median, compared with **3 of 20** older people. The expected counts are 16 and 10 in each column, so the chi² approximation is reasonable. The test gives **χ² = 13.7, df = 1, p = 0.0002**, and Fisher’s exact test agrees (**p = 0.0001**). Among patients with influenza, **28 of 48** younger and **21 of 50** older people are above the median (**χ² = 2.00, p = 0.16**; Fisher **p = 0.16**). This matches the means: a clear age difference among healthy people and a weaker one during influenza. Splitting at the median uses less information than the means, so it has less power to detect a smaller difference.
+
+### Fit a line for age
+
+The rank correlation told you whether *LRRN3* tends to fall with age. A linear regression also estimates *how much* it changes per year. Fit `lm(LRRN3 ~ age_years, data = donors)` and look at `summary()`, as in chapter 10. Express the slope as a change per 10 years and give its 95% confidence interval with `confint()`. What share of the variation in expression does age explain (R²)?
+
+The last line of the summary reports an F statistic. Compare it with the square of the slope's t value. With a single predictor, which hypothesis does the F test check?
+
+```{r panel-lm-healthy, eval=run_further}
+age_model <- lm(LRRN3 ~ age_years, data = donors)
+summary(age_model)
+confint(age_model)
+
+# Change in log2 expression per 10 years of age, with its 95% interval.
+10 * coef(age_model)["age_years"]
+10 * confint(age_model)["age_years", ]
+
+# With one predictor, the F statistic equals the squared t value of the slope.
+coef(summary(age_model))["age_years", "t value"]^2
+```
+
+The fitted line is **LRRN3 ≈ 11.52 − 0.0497 × age**. Expression is about **0.50 log₂ units lower per 10 years** of age (95% CI **0.37 to 0.62** lower), which is roughly a 30% lower signal per decade. Age accounts for **R² = 0.56** of the variation among these 52 people. The F statistic is **F(1, 50) = 62.6, p ≈ 2.3 × 10⁻¹⁰**, and it equals the squared t value of the slope (−7.91² = 62.6). With one predictor, the F test checks the same H₀ as the t-test: that the population slope is zero. The regression agrees with the Spearman result and adds an effect size in log₂ units per year, at the cost of assuming a straight-line relationship.
+
+Is a straight line a reasonable description? Plot the residuals against age and add a horizontal line at zero with `geom_hline(yintercept = 0)`. Do the points scatter evenly around zero, or do you see a curve, a funnel or unusual values?
+
+<details>
+
+<summary>R hint for the residuals</summary>
+
+`residuals(model)` returns one residual per person, in the same order as the rows of `donors`. Put them in a table beside `donors$age_years` and plot them as before.
+
+</details>
+
+```{r panel-lm-residuals, eval=run_further, fig.alt="Residuals from the age model scatter around zero across the age range with no clear curve or funnel. One person sits about two units below the line."}
+age_residuals <- data.frame(age_years = donors$age_years,
+                            residual = residuals(age_model))
+ggplot(age_residuals, aes(x = age_years, y = residual)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_point(colour = "#216679") +
+  labs(x = "Age (years)", y = "Residual (log2 units)")
+```
+
+The residuals scatter around zero across the age range without a clear curve or funnel, so a straight line is a reasonable summary. One person in their mid-fifties sits about **2 log₂ units** below the line, the same low reading noted in the scatterplot. Few healthy people are older than 60, so the right-hand end of the line rests on little data.
+
+### Does the line differ during influenza?
+
+Fit the same model for patients with influenza. Compare the slope, its confidence interval and R² with the healthy fit.
+
+```{r panel-lm-flu, eval=run_further}
+flu_model <- lm(LRRN3 ~ age_years, data = flu)
+summary(flu_model)
+confint(flu_model)
+```
+
+Among patients with influenza, the slope is **−0.018 per year** (95% CI −0.029 to −0.006), or about **0.18 log₂ units per decade**. That is roughly a third of the healthy slope, and the two intervals do not overlap. Age explains only **R² = 0.09** of the variation (**F(1, 96) = 9.16, p = 0.003**). Older patients still tend to have lower *LRRN3*, but the infection adds much more variation between people.
+
+### Does condition improve the model?
+
+Fit two models to everyone in `panel`: one with age only, and one with age and condition, `LRRN3 ~ age_years + condition`. Compare them with `anova(smaller_model, larger_model)`. This F test asks whether the extra predictor explains enough additional variation to be worth including. How much does R² change?
+
+Next, fit `LRRN3 ~ age_years * condition`. The `*` allows each condition to have its own slope. Compare this model with the one without `*` using `anova()`. Plot expression against age, colour the points by condition and add `geom_smooth(method = "lm", se = FALSE)` to draw one line per condition. How does this result relate to the age differences you calculated from the four means?
+
+```{r panel-lm-condition, eval=run_further, fig.alt="LRRN3 falls with age in both conditions. The healthy line starts higher and falls more steeply than the influenza line."}
+age_only <- lm(LRRN3 ~ age_years, data = panel)
+age_condition <- lm(LRRN3 ~ age_years + condition, data = panel)
+summary(age_condition)
+anova(age_only, age_condition)
+summary(age_only)$r.squared
+summary(age_condition)$r.squared
+
+# The * adds an interaction term, so each condition gets its own slope.
+separate_slopes <- lm(LRRN3 ~ age_years * condition, data = panel)
+summary(separate_slopes)
+anova(age_condition, separate_slopes)
+
+ggplot(panel, aes(x = age_years, y = LRRN3, colour = condition, shape = condition)) +
+  geom_point(alpha = 0.75) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  labs(x = "Age (years)", y = "LRRN3 expression (log2 signal)",
+       colour = "Study group", shape = "Study group")
+```
+
+Adding condition reduces the residual sum of squares from 181.6 to 110.0. The comparison gives **F(1, 147) = 95.6, p < 10⁻¹⁵**, and R² rises from **0.20 to 0.51**. In the additive model, patients with influenza average **1.47 log₂ units lower** than healthy people of the same age.
+
+The additive model forces both conditions to share one slope. Letting the slopes differ improves the fit further: **F(1, 146) = 11.0, p = 0.001**. The healthy slope is −0.050 per year. The interaction term of +0.032 makes the influenza slope −0.050 + 0.032 = −0.018, matching the separate fits above. The plot shows the healthy line starting higher and falling more steeply. This is the regression version of the four means: the older-minus-younger difference was 1.35 units among healthy participants and 0.42 units among patients.
+
+### A second predictor
+
+*LRRN3* is expressed mainly in T cells, and the share of T cells in blood varies between people. Among healthy participants, add the T-cell gene *CD3E* to the age model. Does the age slope change much? Use `anova()` to test whether *CD3E* improves the model.
+
+```{r panel-lm-cd3e, eval=run_further}
+healthy_age <- lm(LRRN3 ~ age_years, data = healthy)
+healthy_cd3e <- lm(LRRN3 ~ age_years + CD3E, data = healthy)
+summary(healthy_cd3e)
+anova(healthy_age, healthy_cd3e)
+summary(healthy_cd3e)$r.squared
+```
+
+The age slope changes only slightly, from **−0.050 to −0.045 per year**, and remains clearly different from zero (p ≈ 3 × 10⁻⁹). *CD3E* adds information beyond age: each extra log₂ unit of *CD3E* goes with **0.62 units** more *LRRN3* among people of the same age. The model comparison gives **F(1, 49) = 8.0, p = 0.007**, and R² rises from **0.56 to 0.62**. In this sample, the age pattern is not explained by how much *CD3E*, a marker of T cells, the blood contains. A single marker gene is only a rough proxy for the cell mix, so this does not rule out other changes in the composition of blood with age.
+
+### Predicting one interferon gene from another
+
+Regress *MX1* on *IFIT1* separately for each condition. Compare the slopes and R² values with the Spearman correlations you found earlier. As a final contrast, fit `ISG15 ~ age_years` in each condition. Which condition shows an age trend?
+
+```{r panel-lm-genes, eval=run_further}
+mx1_healthy <- lm(MX1 ~ IFIT1, data = healthy)
+mx1_flu <- lm(MX1 ~ IFIT1, data = flu)
+coef(summary(mx1_healthy))
+summary(mx1_healthy)$r.squared
+coef(summary(mx1_flu))
+summary(mx1_flu)$r.squared
+
+isg_healthy <- lm(ISG15 ~ age_years, data = healthy)
+isg_flu <- lm(ISG15 ~ age_years, data = flu)
+coef(summary(isg_healthy))
+coef(summary(isg_flu))
+```
+
+Among healthy participants, *MX1* rises by **0.58 log₂ units** for each unit of *IFIT1*, with **R² = 0.60**. Among patients with influenza, the slope is **0.74** and **R² = 0.90**. The tighter fit during influenza matches the larger Spearman correlation (0.95 against 0.66). The slope describes how much *MX1* changes per unit of *IFIT1*, while the correlation describes only how consistently the two rise together.
+
+*ISG15* shows no age trend among healthy participants (slope **−0.002 per year, p = 0.74**). Among patients with influenza it falls by **0.052 per year** (p = 0.0001), about 0.5 log₂ units per decade. This matches the four means: the age difference for *ISG15* appeared only during infection. Older patients in this sample tended to have a weaker interferon signal in their blood, which could reflect differences in immune response or in when samples were taken during the illness.
 
 ## Data sources
 
